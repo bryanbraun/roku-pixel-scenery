@@ -1,0 +1,17 @@
+# Standalone screensaver manifest.
+# Note: screensavers use `screensaver_title` and must NOT include `title`
+# (Static Analysis would treat the package as a channel and block publishing).
+screensaver_title=roku-dusk
+major_version=0
+minor_version=1
+build_version=1
+
+# App icons (required for the app to appear on devices after publication)
+mm_icon_focus_fhd=pkg:/images/icon_fhd.png
+mm_icon_focus_hd=pkg:/images/icon_hd.png
+
+# Author in 1920x1080 coordinates; SceneGraph scales down on HD devices.
+ui_resolutions=fhd
+
+# Required for certification as of Oct 1, 2026.
+rsg_version=1.3

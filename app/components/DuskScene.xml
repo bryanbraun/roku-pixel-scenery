@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Hello-world screensaver scene: a dusk-gradient sky (built in code), a sun
+  that slowly sinks and rises behind the horizon, and a title that drifts to a
+  new spot every 20 seconds so nothing stays still long enough to burn in.
+-->
+<component name="DuskScene" extends="Scene">
+  <script type="text/brightscript" uri="DuskScene.brs" />
+
+  <children>
+    <!-- Sky bands are added by buildSky() in DuskScene.brs -->
+    <Group id="sky" />
+
+    <Poster id="sun" uri="pkg:/images/sun.png" width="240" height="240" translation="[840, 560]" />
+
+    <Rectangle id="horizon" color="0x140F2EFF" width="1920" height="260" translation="[0, 820]" />
+
+    <Group id="title" translation="[660, 360]">
+      <Label id="heading" text="roku-dusk" width="600" horizAlign="center" color="0xFFE8D0FF">
+        <Font role="font" uri="font:BoldSystemFontFile" size="72" />
+      </Label>
+      <Label id="subheading" text="hello, world" width="600" horizAlign="center" translation="[0, 100]" color="0xFFC9A8FF">
+        <Font role="font" uri="font:MediumSystemFontFile" size="36" />
+      </Label>
+    </Group>
+
+    <!-- Sun bobs down below the horizon and back up once a minute -->
+    <Animation id="sunAnim" duration="60" repeat="true" easeFunction="inOutQuad">
+      <Vector2DFieldInterpolator
+        key="[0.0, 0.5, 1.0]"
+        keyValue="[[840, 560], [840, 700], [840, 560]]"
+        fieldToInterp="sun.translation" />
+    </Animation>
+
+    <!-- Title drift; keyValue is filled in from code before each start -->
+    <Animation id="driftAnim" duration="6" repeat="false" easeFunction="inOutCubic">
+      <Vector2DFieldInterpolator id="driftInterp" key="[0.0, 1.0]" fieldToInterp="title.translation" />
+    </Animation>
+
+    <Timer id="driftTimer" duration="20" repeat="true" />
+  </children>
+</component>
