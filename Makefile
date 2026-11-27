@@ -1,4 +1,4 @@
-# roku-dusk build & deploy helpers.
+# Pixel Scenery build & deploy helpers.
 # Configure your device in .env (see .env.example).
 
 -include .env
@@ -7,41 +7,61 @@ APP_DIR  := app
 OUT_DIR  := out
 ZIP      := $(OUT_DIR)/roku-dusk.zip
 ROKU_USER ?= rokudev
+# Every scenes/<id>.json is rendered and packaged. SCENE picks one for `scene` and `preview`.
+SCENES   := $(basename $(notdir $(wildcard scenes/*.json)))
 SCENE    ?= alpine-dawn
-SCENE_DIR := $(APP_DIR)/scenes/$(SCENE)
+SCENE_META := $(SCENES:%=$(APP_DIR)/scenes/%/meta.json)
 CURL     := curl --silent --show-error --fail --user $(ROKU_USER):$(ROKU_PASSWORD) --digest
 
-.PHONY: help scene preview build images deploy remove screenshot console clean check-env
+.PHONY: help scene scenes preview pieces test test-update build images deploy remove screenshot console clean check-env
 
 help:
-	@echo "make scene       Render $(SCENE) offline into $(SCENE_DIR), using scenes/$(SCENE).json"
-	@echo "make preview     Check the loop and write 720p PNGs to $(OUT_DIR)/preview"
-	@echo "make images      Regenerate placeholder icons in app/images"
-	@echo "make build       Zip app/ into $(ZIP)"
-	@echo "make deploy      Build and sideload to the Roku at ROKU_IP"
-	@echo "make remove      Uninstall the sideloaded dev app"
-	@echo "make screenshot  Save a screenshot of the dev app to $(OUT_DIR)/"
-	@echo "make console     Open the screensaver debug console (port 8087)"
-	@echo "make clean       Delete $(OUT_DIR)/"
+	@echo "make pieces       List the ascii.rest pieces that can be ported, and which are done"
+	@echo "make scene        Render SCENE=$(SCENE) offline (always), using scenes/$(SCENE).json"
+	@echo "make preview      Check SCENE's loop and write 720p PNGs to $(OUT_DIR)/preview"
+	@echo "make test         Build, then run the tests in tests/"
+	@echo "make test-update  Build, then accept the current rendered output as the new snapshot"
+	@echo "make images       Regenerate the app icons from art/icon.png (needs ImageMagick)"
+	@echo "make build        Render any stale scenes ($(SCENES)) and zip app/ into $(ZIP)"
+	@echo "make deploy       Build and sideload to the Roku at ROKU_IP"
+	@echo "make remove       Uninstall the sideloaded dev app"
+	@echo "make screenshot   Save a screenshot of the dev app to $(OUT_DIR)/"
+	@echo "make console      Open the screensaver debug console (port 8087)"
+	@echo "make clean        Delete $(OUT_DIR)/"
 
+pieces:
+	node tools/list-pieces.mjs
+
+# Icons: crop the source art to 4:3 and size it for each resolution.
 images:
-	python3 scripts/generate_images.py
+	magick art/icon.png -gravity center -crop 4:3 +repage -filter Lanczos -resize '540x405!' -strip -quality 90 $(APP_DIR)/images/icon_fhd.jpg
+	magick art/icon.png -gravity center -crop 4:3 +repage -filter Lanczos -resize '290x218!' -strip -quality 90 $(APP_DIR)/images/icon_hd.jpg
 
-# Scene data is generated (git-ignored); re-render when the tools or package change.
-$(SCENE_DIR)/meta.json: scenes/$(SCENE).json $(wildcard scenes/patches/$(SCENE).js) tools/render-scene.mjs tools/png.mjs package-lock.json
-	node tools/render-scene.mjs $(SCENE)
+# Scene data is generated (git-ignored); re-render a scene when its config, its
+# patch, the tools or the package change.
+.SECONDEXPANSION:
+$(APP_DIR)/scenes/%/meta.json: scenes/%.json $$(wildcard scenes/patches/$$*.js) tools/render-scene.mjs tools/png.mjs package-lock.json
+	node tools/render-scene.mjs $*
+
+scenes: $(SCENE_META)
 
 scene:
 	node tools/render-scene.mjs $(SCENE)
 
-preview: $(SCENE_DIR)/meta.json
+preview: $(APP_DIR)/scenes/$(SCENE)/meta.json
 	node tools/preview-scene.mjs $(SCENE)
 
-build: $(SCENE_DIR)/meta.json
+build: $(SCENE_META)
 	@mkdir -p $(OUT_DIR)
 	@rm -f $(ZIP)
 	cd $(APP_DIR) && zip -q -r -9 ../$(ZIP) . -x '.*' -x '*/.*'
-	@echo "Built $(ZIP)"
+	@echo "Built $(ZIP) ($$(wc -c < $(ZIP) | awk '{printf "%.2f", $$1/1048576}') MB of the 4 MB limit)"
+
+test: build
+	node --test tests/*.test.mjs
+
+test-update: build
+	node --test --test-update-snapshots tests/*.test.mjs
 
 deploy: check-env build
 	@echo "Sideloading to $(ROKU_IP)..."

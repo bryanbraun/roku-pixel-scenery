@@ -1,14 +1,15 @@
 # Standalone screensaver manifest.
 # Note: screensavers use `screensaver_title` and must NOT include `title`
 # (Static Analysis would treat the package as a channel and block publishing).
-screensaver_title=roku-dusk
+screensaver_title=Pixel Scenery
 major_version=0
-minor_version=3
-build_version=2
+minor_version=4
+build_version=1
 
-# App icons (required for the app to appear on devices after publication)
-mm_icon_focus_fhd=pkg:/images/icon_fhd.png
-mm_icon_focus_hd=pkg:/images/icon_hd.png
+# App icons (required for the app to appear on devices after publication).
+# Generated from art/icon.png by `make images`.
+mm_icon_focus_fhd=pkg:/images/icon_fhd.jpg
+mm_icon_focus_hd=pkg:/images/icon_hd.jpg
 
 # The player draws with roScreen, which is created at the display resolution
 # when it is listed here (otherwise 720p). It picks a matching cell size.

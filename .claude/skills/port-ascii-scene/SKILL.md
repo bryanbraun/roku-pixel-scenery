@@ -7,16 +7,28 @@ description: Port an ascii.rest piece (e.g. alpine-dawn, aurora-fjord) to the ro
 
 The Roku can't run ascii.rest pieces live. We run the piece **offline in Node**,
 record which cells change each frame, and the Roku **replays** those changes by
-copying small dot images from an atlas. Background: `spike.md`. Pipeline code:
-`tools/render-scene.mjs` (renderer), `tools/preview-scene.mjs` (decoder and
-preview), `app/source/AsciiPlayer.brs` (Roku player).
+copying small dot images from an atlas. For background and constraints, see
+`ARCHITECTURE.md`. The pipeline code:
+
+- `tools/render-scene.mjs`: the renderer.
+- `tools/preview-scene.mjs`: the decoder and preview.
+- `app/source/AsciiPlayer.brs`: the Roku player.
+- `tests/`: the checks, run with `make test`.
 
 Arguments: the piece id (the file name in `node_modules/ascii.rest/dist/pieces/`,
 for example `aurora-fjord`).
 
+## 0. Check the package has room
+
+Roku packages must be **4 MB or less**, and alpine-dawn alone makes the package about
+2.1 MB. `make build` prints the size, and `make test` fails over the limit. If the new
+scene won't fit, stop and agree a size strategy with the user before porting. The options
+are in `ARCHITECTURE.md` under "Constraints". Don't quietly shorten an existing scene.
+
 ## 1. Check the piece is supported
 
-Read `node_modules/ascii.rest/dist/pieces/<id>.js` (compiled, self-contained; the
+`make pieces` lists the pieces that pass the checks below, and marks the ones already
+ported. To check a piece by hand, read `node_modules/ascii.rest/dist/pieces/<id>.js` (compiled, self-contained; the
 TypeScript source is also on the piece's page at ascii.rest/<id>). Check `meta`:
 
 - `palette` and `ground` must be set (coloured pieces only).
@@ -61,8 +73,9 @@ dissolve of two positions of a solid object shows ghosting, which needs a patch
 
 - `fps`: use the piece's `meta.fps` unless there's a reason not to.
 - `start`: seconds of piece time to skip (transients). 0 if none.
-- `loopSeconds`: the clip length. About 12 KB/s of data for alpine-dawn, so
-  120 s is about 1.4 MB. Longer loops make the repeat less noticeable.
+- `loopSeconds`: the clip length. Alpine-dawn produces about 12 KB/s of data (about
+  10 KB/s once zipped), so 120 s is about 1.4 MB. Longer loops make the repeat less
+  noticeable, but they cost package space (step 0).
 - `dissolveSeconds`: how long the end of the clip blends into its start (cells
   switch one at a time in a fixed random order). 6 to 10 s works for slow scenes.
 - `fit`: `cover` (fill a 16:9 screen, cropping) or `contain` (letterbox). Cover
@@ -109,6 +122,25 @@ restores frame 0 exactly, and writes 720p PNGs to `out/preview/`. Look at them
 Use `node tools/preview-scene.mjs <id> --screen 1080 <frame...>` for other frames
 or 1080p. Frames inside the last `dissolveSeconds` show the blend.
 
+Then run the tests:
+
+```bash
+make test-update
+```
+
+```bash
+make test
+```
+
+A new scene has no snapshot yet, so `make test-update` records one. After that, `make test`
+must pass. That run checks:
+
+- The decode and the exact wrap.
+- A seam no bigger than the p95 frame.
+- Whole-pixel layouts that fill the screen.
+- The atlas sizes.
+- The 4 MB package limit.
+
 ### 4b. Patching the piece (only if the dissolve isn't enough)
 
 Copy `node_modules/ascii.rest/dist/pieces/<id>.js` to `scenes/patches/<id>.js`,
@@ -127,19 +159,28 @@ of the patch listing every change. Keep patches minimal. Common fixes:
 
 ## 5. Wire it up and test on the Roku
 
-- `app/source/main.brs` picks the scene: `PlayScene("<id>")`. (Multiple scenes
-  aren't wired up yet: one scene per build.)
+- `make build` renders and packages every `scenes/*.json`.
+- `app/source/main.brs` plays one scene: `PlayScene("<id>")`. Choosing between several
+  scenes isn't built yet. The options are random per start, rotating, or a setting in
+  `RunScreenSaverSettings()`. Ask the user which they want the first time a second scene
+  is added, then record the answer here.
 - `make deploy SCENE=<id>` (needs `.env`), with `make console` open in another
   terminal. Start it from Settings > Theme > Screensavers > roku-dusk > Preview.
 - Ask the user for the console `roku-dusk stats:` lines. Check that "updates"
   equals "frames", "frames" matches "expected", and apply + present stays well under the
   budget. Watch at least one loop (`loops` counts them) to judge the seam by eye.
 
-## 6. Record what you learned
+## 6. Update the store listing
+
+In `store/listing.md`, add the scene to the scene list in the online description. Note
+one or two good frames for store screenshots, and render them with
+`node tools/preview-scene.mjs <id> --screen 1080 <frame>`.
+
+## 7. Record what you learned
 
 Append to **Lessons** below: anything piece-specific that would have saved time
 (a new kind of time input, a statefulness trap, a glyph set, a config value that
-worked). Keep entries short and general. Update steps 1-5 if the procedure itself
+worked). Keep entries short and general. Update steps 0-6 if the procedure itself
 changed.
 
 ## Lessons

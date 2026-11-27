@@ -1,0 +1,13 @@
+exports[`alpine-dawn > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 3000,
+  "bytes": 2424728,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "38132d15f810b793",
+    "atlas_720.png": "9354202f95b447d0",
+    "frames.bin": "dacabb9f8247870a",
+    "meta.json": "3097665ce66a7b86"
+  }
+}
+`;

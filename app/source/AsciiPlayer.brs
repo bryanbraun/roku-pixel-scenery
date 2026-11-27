@@ -17,7 +17,7 @@
 ' behind, several frames of changes are applied before a single screen update.
 ' The clip loops seamlessly through the wrap record, forever.
 
-' Tuning knobs for the spike.
+' Tuning knobs.
 function playerConfig() as Object
     return {
         fadeInMs: 1000      ' fade in from the ground colour when the screensaver starts
