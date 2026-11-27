@@ -3,15 +3,13 @@
 # (Static Analysis would treat the package as a channel and block publishing).
 screensaver_title=roku-dusk
 major_version=0
-minor_version=1
-build_version=1
+minor_version=3
+build_version=2
 
 # App icons (required for the app to appear on devices after publication)
 mm_icon_focus_fhd=pkg:/images/icon_fhd.png
 mm_icon_focus_hd=pkg:/images/icon_hd.png
 
-# Author in 1920x1080 coordinates; SceneGraph scales down on HD devices.
-ui_resolutions=fhd
-
-# Required for certification as of Oct 1, 2026.
-rsg_version=1.3
+# The player draws with roScreen, which is created at the display resolution
+# when it is listed here (otherwise 720p). It picks a matching cell size.
+ui_resolutions=hd,fhd

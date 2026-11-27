@@ -1,0 +1,19 @@
+{
+  "piece": "alpine-dawn",
+  "module": "scenes/patches/alpine-dawn.js",
+  "fps": 15,
+  "start": 300,
+  "loopSeconds": 200,
+  "dissolveSeconds": 8,
+  "fit": "cover",
+  "snap": true,
+  "focusX": 0.5,
+  "focusY": 0.5,
+  "notes": [
+    "Time inputs: warm/line settle over the first ~3 min (exp(-t/60), exp(-t/70)), so start at t=300 where they are within 0.5% of final.",
+    "Sun glow pulse has an 8 s period: loopSeconds is a multiple of 8 so it lines up exactly at the seam.",
+    "High cloud is large and bright, so dissolving two cloud positions looked awkward. The patch makes the cloud layer repeat every 200 s (240-cell texture at 1.2 cells/s, was 640 at 0.8): loopSeconds must stay 200.",
+    "Mist (~436 s, ~230 s), lake ripples, wisps and star twinkle never line up; the dissolve covers them.",
+    "Cover crop at 16:9 removes ~8-12 columns per side (dark pine silhouettes): fine centred."
+  ]
+}

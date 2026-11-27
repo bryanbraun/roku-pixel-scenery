@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Generate placeholder PNGs for the hello-world screensaver.
+"""Generate placeholder app icons for the screensaver.
 
 Dependency-free (stdlib only) so it runs anywhere. Writes into app/images/:
   icon_fhd.png  540x405  (mm_icon_focus_fhd)
   icon_hd.png   290x218  (mm_icon_focus_hd)
-  sun.png       240x240  (soft-edged sun with alpha, used by DuskScene)
 
 Replace these with real artwork before submitting to the Streaming Store.
 """
@@ -64,18 +63,7 @@ def icon(width, height):
     return pixel
 
 
-def sun(size):
-    c, r = size / 2, size / 2 - 2
-
-    def pixel(x, y):
-        a = sun_alpha(x + 0.5 - c, y + 0.5 - c, r, 2.0)
-        return (*SUN, round(a * 255))
-
-    return pixel
-
-
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     write_png(OUT / "icon_fhd.png", 540, 405, icon(540, 405))
     write_png(OUT / "icon_hd.png", 290, 218, icon(290, 218))
-    write_png(OUT / "sun.png", 240, 240, sun(240))

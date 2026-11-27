@@ -7,12 +7,16 @@ APP_DIR  := app
 OUT_DIR  := out
 ZIP      := $(OUT_DIR)/roku-dusk.zip
 ROKU_USER ?= rokudev
+SCENE    ?= alpine-dawn
+SCENE_DIR := $(APP_DIR)/scenes/$(SCENE)
 CURL     := curl --silent --show-error --fail --user $(ROKU_USER):$(ROKU_PASSWORD) --digest
 
-.PHONY: help build images deploy remove screenshot console clean check-env
+.PHONY: help scene preview build images deploy remove screenshot console clean check-env
 
 help:
-	@echo "make images      Regenerate placeholder PNGs in app/images"
+	@echo "make scene       Render $(SCENE) offline into $(SCENE_DIR), using scenes/$(SCENE).json"
+	@echo "make preview     Check the loop and write 720p PNGs to $(OUT_DIR)/preview"
+	@echo "make images      Regenerate placeholder icons in app/images"
 	@echo "make build       Zip app/ into $(ZIP)"
 	@echo "make deploy      Build and sideload to the Roku at ROKU_IP"
 	@echo "make remove      Uninstall the sideloaded dev app"
@@ -23,7 +27,17 @@ help:
 images:
 	python3 scripts/generate_images.py
 
-build:
+# Scene data is generated (git-ignored); re-render when the tools or package change.
+$(SCENE_DIR)/meta.json: scenes/$(SCENE).json $(wildcard scenes/patches/$(SCENE).js) tools/render-scene.mjs tools/png.mjs package-lock.json
+	node tools/render-scene.mjs $(SCENE)
+
+scene:
+	node tools/render-scene.mjs $(SCENE)
+
+preview: $(SCENE_DIR)/meta.json
+	node tools/preview-scene.mjs $(SCENE)
+
+build: $(SCENE_DIR)/meta.json
 	@mkdir -p $(OUT_DIR)
 	@rm -f $(ZIP)
 	cd $(APP_DIR) && zip -q -r -9 ../$(ZIP) . -x '.*' -x '*/.*'

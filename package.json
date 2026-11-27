@@ -1,0 +1,13 @@
+{
+  "name": "roku-dusk-tools",
+  "private": true,
+  "type": "module",
+  "description": "Offline renderer that turns ascii.rest pieces into Roku screensaver data",
+  "scripts": {
+    "scene": "node tools/render-scene.mjs",
+    "preview": "node tools/preview-scene.mjs"
+  },
+  "dependencies": {
+    "ascii.rest": "^0.4.0"
+  }
+}
