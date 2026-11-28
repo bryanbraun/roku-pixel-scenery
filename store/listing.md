@@ -44,8 +44,8 @@ and 1500 are good. Once there are several scenes, use one screenshot per scene.
 
 ## Still needed before publishing
 
-- More scenes. A collection needs a way to choose between them, and the 4 MB package
-  limit has to be solved first (see ARCHITECTURE.md).
+- More scenes. A collection needs a way to choose between them, and each scene has to
+  fit its share of the 4 MB package limit (see ARCHITECTURE.md).
 - Testing on a low-end Roku device, not just a Roku TV.
 - A privacy policy URL and a terms URL, if the dashboard requires them for a free
   screensaver that collects no data.

@@ -2,20 +2,29 @@
 '
 ' Scene data (pkg:/scenes/<id>/):
 '   meta.json      cols, rows, fps, frameCount, ground ("#rrggbb"), tileCount,
-'                  atlasCols, and layouts[]: one per roScreen size, with the cell
-'                  pitch, atlas file and slot size, crop offset (ox, oy), whole-pixel
-'                  cell edges (xs, ys) and each cell's offset in its dot box (xo, yo)
+'                  atlasCols, threshold, tracks[] (frameCount and stream offsets),
+'                  and layouts[]: one per roScreen size, with the cell pitch, atlas
+'                  file and slot size, crop offset (ox, oy), whole-pixel cell edges
+'                  (xs, ys) and each cell's offset in its dot box (xo, yo)
 '   atlas_<h>.png  opaque tiles in (slot x slot) slots; tile 0 is a blank cell
-'   frames.bin     records of: u16 count, then count x (u16 cell, u8 tile).
-'                  Record 0 = frame 0; records 1..N-1 = changes per frame;
-'                  record N = changes from the last frame back to frame 0.
+'   frames.bin     one or more tracks, each owning its own cells and looping on its
+'                  own (the main track over the whole clip, short tracks for cells
+'                  that repeat sooner). A track of P frames has P+1 records, as
+'                  three streams (offsets in meta.tracks):
+'                    counts  u16 LE per record: cells changed
+'                    skips   u8 per changed cell: gap since the previous changed
+'                            cell (255 = 255 more, then another skip byte)
+'                    tiles   u8 per changed cell: its new tile
+'                  Record 0 = frame 0; records 1..P-1 = changes per frame;
+'                  record P = changes from its last frame back to its frame 0.
 '
 ' Each screen update draws the changed cells' tiles into a persistent offscreen
 ' canvas, draws the visible part of the canvas to the screen, then swaps buffers.
 ' (A bitmap must not be modified after being drawn from until the next
 ' SwapBuffers, so the order matters.) The clock is time-based: if the device falls
 ' behind, several frames of changes are applied before a single screen update.
-' The clip loops seamlessly through the wrap record, forever.
+' Every track advances one record per frame and loops through its wrap record,
+' forever.
 
 ' Tuning knobs.
 function playerConfig() as Object
@@ -130,18 +139,26 @@ sub PlayScene(id as String)
     total = meta.frameCount
 
     canvas.Clear(ground)
-    off = applyRecord(frames, 0, canvas, xs, ys, base, regions)
-    firstDelta = off ' offset of record 1, where playback resumes after the wrap
+    ' Per track: read positions in its three streams (see the top of this file),
+    ' its length, the frame it's on, and where it resumes after its wrap (record 1).
+    tracks = []
+    for each t in meta.tracks
+        rd = { frames: frames, co: t.countsOffset, so: t.skipsOffset, tos: t.tilesOffset, total: t.frameCount, cur: 0 }
+        applyRecord(rd, canvas, xs, ys, base, regions)
+        rd.resume = { co: rd.co, so: rd.so, tos: rd.tos }
+        tracks.Push(rd)
+    end for
 
-    print "roku-dusk: "; id; " screen "; sw; "x"; sh; ", pitch "; layout.pitch; " px, "; regions.Count(); " regions, "; total; " frames, "; frames.Count(); " bytes, loaded in "; loadClock.TotalMilliseconds(); " ms"
+    trackCount = tracks.Count()
+    print "roku-dusk: "; id; " screen "; sw; "x"; sh; ", pitch "; layout.pitch; " px, "; regions.Count(); " regions, "; total; " frames";
+    print ", "; trackCount; " tracks, threshold "; meta.threshold; ", "; frames.Count(); " bytes, loaded in "; loadClock.TotalMilliseconds(); " ms"
 
     stats = newStats()
     statsClock = CreateObject("roTimespan")
     timer = CreateObject("roTimespan")
     clock = CreateObject("roTimespan")
     shown = 0   ' frames shown since start (keeps counting across loops)
-    cur = 0     ' frame index within the clip
-    loops = 0
+    loops = 0   ' times the main track has wrapped
     dirty = true
 
     while true
@@ -153,16 +170,19 @@ sub PlayScene(id as String)
         changed = 0
         applied = 0
         while shown < due
-            changed = changed + frames[off] + frames[off + 1] * 256
-            off = applyRecord(frames, off, canvas, xs, ys, base, regions)
-            if cur = total - 1 then
-                ' that was the wrap record: the canvas is frame 0 again
-                off = firstDelta
-                cur = 0
-                loops = loops + 1
-            else
-                cur = cur + 1
-            end if
+            for each rd in tracks
+                changed = changed + applyRecord(rd, canvas, xs, ys, base, regions)
+                if rd.cur = rd.total - 1 then
+                    ' that was the wrap record: this track is at its frame 0 again
+                    rd.co = rd.resume.co
+                    rd.so = rd.resume.so
+                    rd.tos = rd.resume.tos
+                    rd.cur = 0
+                else
+                    rd.cur = rd.cur + 1
+                end if
+            end for
+            if tracks[0].cur = 0 then loops = loops + 1
             shown = shown + 1
             applied = applied + 1
         end while
@@ -217,16 +237,31 @@ sub PlayScene(id as String)
     end while
 end sub
 
-' Draws one frames.bin record into the canvas; returns the offset of the next record.
-function applyRecord(frames as Object, off as Integer, canvas as Object, xs as Object, ys as Object, base as Object, regions as Object) as Integer
-    count = frames[off] + frames[off + 1] * 256
-    off = off + 2
+' Draws one frames.bin record into the canvas, advancing the read positions in
+' rd; returns how many cells it changed.
+function applyRecord(rd as Object, canvas as Object, xs as Object, ys as Object, base as Object, regions as Object) as Integer
+    frames = rd.frames
+    co = rd.co
+    so = rd.so
+    tos = rd.tos
+    count = frames[co] + frames[co + 1] * 256
+    k = -1
     for j = 1 to count
-        k = frames[off] + frames[off + 1] * 256
-        canvas.DrawObject(xs[k], ys[k], regions[base[k] + frames[off + 2]])
-        off = off + 3
+        skip = frames[so]
+        so = so + 1
+        while skip = 255
+            k = k + 255
+            skip = frames[so]
+            so = so + 1
+        end while
+        k = k + skip + 1
+        canvas.DrawObject(xs[k], ys[k], regions[base[k] + frames[tos]])
+        tos = tos + 1
     end for
-    return off
+    rd.co = co + 2
+    rd.so = so
+    rd.tos = tos
+    return count
 end function
 
 ' Groups columns (or rows) by their (offset in dot box, size) pair.

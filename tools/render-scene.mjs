@@ -11,10 +11,34 @@
 //                    and per-row pixel edges)
 //   atlas_<h>.png    tiles for screen height <h>: one opaque slot per (dot glyph,
 //                    palette colour), tile 0 = blank
-//   frames.bin       records of: u16 count, then count x (u16 cell, u8 tile), LE.
-//                    Record 0 = every non-blank cell of frame 0; records 1..N-1 =
-//                    changes per frame; record N = "wrap" changes from frame N-1
-//                    back to frame 0, so the clip loops without a cut.
+//   frames.bin       one or more tracks (meta.tracks). Each track owns a set of
+//                    cells and loops on its own: the main track over the whole clip,
+//                    and one per `shortLoopSeconds` entry (see "Short loops" below).
+//                    A track of P frames has P+1 records: record 0 = its non-blank
+//                    cells in frame 0; records 1..P-1 = its changes per frame; record
+//                    P = "wrap" changes from frame P-1 back to frame 0, so it loops
+//                    without a cut. Records are stored as three streams per track,
+//                    grouped by kind (all counts, then all skips, then all tiles) so
+//                    that zip compresses each kind well; meta.tracks has the offsets:
+//                      counts  u16 LE per record: how many cells it changes
+//                      skips   per changed cell, the gap since the previous changed cell
+//                              in that record (cell index - previous - 1, starting at
+//                              -1). 255 means "255 more, then read another skip byte".
+//                      tiles   u8 per changed cell: its new tile
+//
+// Short loops (`shortLoopSeconds`, optional): after rendering the whole clip, each
+// cell goes into the shortest listed loop that it repeats on exactly, and is only
+// stored for that long. Cells that don't repeat stay in the main track. The output
+// on screen is identical; only the storage shrinks. A busy layer only repeats if
+// the piece makes it repeat, which usually needs a patch (see the porting skill).
+//
+// Change threshold (lossy, `threshold` in the config, default 0 = lossless): a cell
+// is only updated when its new look differs from what's on screen by more than
+// `threshold` (RGB distance of the dot's colour blended with the ground by its
+// area). Small changes accumulate until they cross it. Over the last
+// `settleSeconds` (default: the dissolve) it falls to 0, so the backlog drains
+// inside the dissolve and the wrap lands exactly on frame 0. THRESHOLD=<n> in the
+// environment overrides the config, for trying values (`make try`).
 //
 // Seamless loop: frame i shows the piece at t = start + dissolve + i/fps. Over the
 // last `dissolveSeconds`, cells switch one by one (random per-cell order) to the
@@ -24,6 +48,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { deflateRawSync } from "node:zlib";
 import { writePng } from "./png.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -66,6 +91,9 @@ const dissolveFrames = Math.round((cfg.dissolveSeconds ?? 0) * fps);
 if (dissolveFrames >= frameCount) throw new Error("dissolveSeconds must be shorter than loopSeconds");
 const N = cols * rows;
 const P = palette.length;
+const threshold = process.env.THRESHOLD !== undefined && process.env.THRESHOLD !== "" ? Number(process.env.THRESHOLD) : (cfg.threshold ?? 0);
+if (!(threshold >= 0)) throw new Error(`threshold must be a number >= 0, got ${process.env.THRESHOLD ?? cfg.threshold}`);
+const settleFrames = Math.round((cfg.settleSeconds ?? cfg.dissolveSeconds ?? 2) * fps);
 const tileCount = 1 + GLYPH_ORDER.length * P;
 if (tileCount > 255) throw new Error(`too many tiles (${tileCount}) for a u8 tile id`);
 const tileOf = (ch, colorIndex) => {
@@ -79,7 +107,7 @@ const outDir = join(ROOT, "app", "scenes", id);
 mkdirSync(outDir, { recursive: true });
 
 // --- render ----------------------------------------------------------------
-console.log(`${id}: ${cols}x${rows}, ${P} colours, ${frameCount} frames at ${fps} fps from t=${start}s, dissolve ${dissolveFrames} frames`);
+console.log(`${id}: ${cols}x${rows}, ${P} colours, ${frameCount} frames at ${fps} fps from t=${start}s, dissolve ${dissolveFrames} frames, threshold ${threshold}`);
 let t0 = performance.now();
 const frame = piece.default();
 const setupMs = performance.now() - t0;
@@ -116,16 +144,38 @@ for (let k = 0; k < N; k++) {
   order[k] = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-function record(list) {
-  const count = list.length / 2;
-  if (count > 0xffff) throw new Error(`${count} changes overflow u16`);
-  const buf = Buffer.alloc(2 + count * 3);
-  buf.writeUInt16LE(count, 0);
-  for (let j = 0; j < count; j++) {
-    buf.writeUInt16LE(list[2 * j], 2 + j * 3);
-    buf.writeUInt8(list[2 * j + 1], 4 + j * 3);
-  }
-  return buf;
+// How each tile looks from a distance: its ink colour blended with the ground by
+// the dot's share of the cell. Used by the change threshold.
+const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+const groundRgb = hex(ground);
+const looks = [groundRgb];
+for (let tile = 1; tile < tileCount; tile++) {
+  const ink = hex(palette[(tile - 1) % P]);
+  const d = GLYPHS[GLYPH_ORDER[Math.floor((tile - 1) / P)]];
+  const area = (Math.PI / 4) * d * d;
+  looks.push(ink.map((v, ch) => groundRgb[ch] + (v - groundRgb[ch]) * area));
+}
+const lookDist = (a, b) => Math.hypot(looks[a][0] - looks[b][0], looks[a][1] - looks[b][1], looks[a][2] - looks[b][2]);
+
+// Encodes records (lists of [cell, tile, cell, tile, ...] in cell order) as the
+// three streams described at the top.
+function encode(records) {
+  const counts = Buffer.alloc(records.length * 2);
+  const skips = [], tiles = [];
+  records.forEach((list, r) => {
+    const count = list.length / 2;
+    if (count > 0xffff) throw new Error(`${count} changes overflow u16`);
+    counts.writeUInt16LE(count, r * 2);
+    let last = -1;
+    for (let j = 0; j < list.length; j += 2) {
+      let gap = list[j] - last - 1;
+      while (gap >= 255) skips.push(255), (gap -= 255);
+      skips.push(gap);
+      tiles.push(list[j + 1]);
+      last = list[j];
+    }
+  });
+  return { counts, skips: Buffer.from(skips), tiles: Buffer.from(tiles) };
 }
 function diff(a, b) {
   const list = [];
@@ -133,12 +183,10 @@ function diff(a, b) {
   return list;
 }
 
-const chunks = [];
-const changes = [];
+// --- render the clip ---------------------------------------------------------
+const clip = []; // tiles per frame, after the dissolve
 let blendCells = 0; // cells that differ between the two stretches the dissolve blends
 const used = new Set();
-let first = null;
-let prev = new Uint8Array(N); // all blank
 t0 = performance.now();
 for (let i = 0; i < frameCount; i++) {
   const cur = tilesAt(frame, mainT(i));
@@ -150,23 +198,80 @@ for (let i = 0; i < frameCount; i++) {
     for (let k = 0; k < N; k++) if (order[k] < p) cur[k] = target[k];
   }
   for (const v of cur) used.add(v);
-  const list = diff(prev, cur);
-  chunks.push(record(list));
-  if (i > 0) changes.push(list.length / 2);
-  if (i === 0) first = cur;
-  prev = cur;
+  clip.push(cur);
 }
-const seamList = diff(prev, first);
-const drift = diff(first, tilesAt(frame, mainT(0))).length / 2;
+const drift = diff(clip[0], tilesAt(frame, mainT(0))).length / 2;
 if (drift) console.warn(`WARNING: frame 0 re-rendered differs in ${drift} cells; the piece is not a pure function of t even after warm-up`);
-chunks.push(record(seamList));
 const renderMs = performance.now() - t0;
-const bin = Buffer.concat(chunks);
+
+// --- tracks: each cell goes into the shortest loop it repeats on ---------------
+const tracks = [{ loopSeconds: cfg.loopSeconds, frames: frameCount, cells: [] }];
+for (const sec of [...(cfg.shortLoopSeconds ?? [])].sort((a, b) => a - b)) {
+  const frames = Math.round(sec * fps);
+  if (Math.abs(frames - sec * fps) > 1e-9 || frameCount % frames !== 0) {
+    throw new Error(`shortLoopSeconds ${sec} must be a whole number of frames that divides loopSeconds`);
+  }
+  tracks.push({ loopSeconds: sec, frames, cells: [] });
+}
+for (let k = 0; k < N; k++) {
+  let home = tracks[0];
+  for (const tr of tracks.slice(1)) {
+    let repeats = true;
+    for (let i = 0; i + tr.frames < frameCount && repeats; i++) repeats = clip[i][k] === clip[i + tr.frames][k];
+    if (repeats) {
+      home = tr;
+      break;
+    }
+  }
+  home.cells.push(k);
+}
+
+// Records for one track. Frame 0 is exact; later frames skip changes below the
+// threshold, which falls to 0 over the track's last settle frames so the backlog
+// drains before its wrap.
+const shown = new Uint8Array(N); // what the player shows: all blank before frame 0
+for (const tr of tracks) {
+  const settle = Math.max(1, Math.min(settleFrames, Math.floor(tr.frames / 2)));
+  tr.records = [];
+  tr.lagging = 0;
+  tr.error = 0;
+  for (let i = 0; i < tr.frames; i++) {
+    const cur = clip[i];
+    const T = i === 0 ? 0 : threshold * Math.min(1, (tr.frames - 1 - i) / settle);
+    const list = [];
+    for (const k of tr.cells) {
+      if (shown[k] === cur[k]) continue;
+      const d = lookDist(shown[k], cur[k]);
+      if (d > T) list.push(k, cur[k]), (shown[k] = cur[k]);
+      else tr.lagging++, (tr.error += d);
+    }
+    tr.records.push(list);
+  }
+  const wrap = [];
+  for (const k of tr.cells) if (shown[k] !== clip[0][k]) wrap.push(k, clip[0][k]), (shown[k] = clip[0][k]);
+  tr.records.push(wrap);
+  tr.streams = encode(tr.records);
+}
+
+// Changes per frame of the whole clip as the player applies them: every track
+// advances once per frame, and wraps when it reaches its end.
+const recordAt = (tr, f) => tr.records[f % tr.frames === 0 ? tr.frames : f % tr.frames];
+const changes = [];
+for (let f = 1; f < frameCount; f++) changes.push(tracks.reduce((sum, tr) => sum + recordAt(tr, f).length / 2, 0));
+const seam = tracks.reduce((sum, tr) => sum + recordAt(tr, frameCount).length / 2, 0);
+
+const groups = ["counts", "skips", "tiles"].map((kind) => tracks.map((tr) => tr.streams[kind]));
+let offset = 0;
+for (const [g, kind] of ["countsOffset", "skipsOffset", "tilesOffset"].entries()) {
+  tracks.forEach((tr, j) => {
+    tr[kind] = offset;
+    offset += groups[g][j].length;
+  });
+}
+const bin = Buffer.concat(groups.flat());
 writeFileSync(join(outDir, "frames.bin"), bin);
 
 // --- layouts and atlases, one per screen size ---------------------------------
-const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
-const groundRgb = hex(ground);
 const SS = 4; // supersampling per axis for anti-aliased dots
 const fit = cfg.fit ?? "cover";
 const focusX = cfg.focusX ?? 0.5, focusY = cfg.focusY ?? 0.5;
@@ -253,6 +358,15 @@ const sceneMeta = {
   frameCount,
   ground,
   tileCount,
+  threshold,
+  tracks: tracks.map((tr) => ({
+    loopSeconds: tr.loopSeconds,
+    frameCount: tr.frames,
+    cells: tr.cells.length,
+    countsOffset: tr.countsOffset,
+    skipsOffset: tr.skipsOffset,
+    tilesOffset: tr.tilesOffset,
+  })),
   atlasCols: ATLAS_COLS,
   source: `ascii.rest v${version} (MIT, bas3line)${cfg.module ? `, patched: ${cfg.module}` : ""}`,
   layouts,
@@ -267,13 +381,24 @@ const pct = (p) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length *
 const mean = changes.reduce((a, b) => a + b, 0) / Math.max(1, changes.length);
 const dissolvePeak = dissolveFrames ? Math.max(...changes.slice(dissolveStart - 1)) : 0;
 console.log(`setup ${setupMs.toFixed(0)} ms, warm-up ${(warmMs / 1000).toFixed(1)} s, render ${(renderMs / frameCount).toFixed(1)} ms/frame`);
-console.log(`frame 0: ${chunks[0].readUInt16LE(0)} non-blank cells`);
+console.log(`frame 0: ${tracks.reduce((sum, tr) => sum + tr.records[0].length / 2, 0)} non-blank cells`);
 console.log(`changed cells/frame: mean ${mean.toFixed(0)}, p50 ${pct(0.5)}, p95 ${pct(0.95)}, max ${pct(1)}`);
 console.log(`dissolve: blends ${blendCells} differing cells (lower = less visible), peak ${dissolvePeak} cells/frame`);
-console.log(`loop seam: ${seamList.length / 2} cells (aim: close to the mean)`);
+console.log(`loop seam: ${seam} cells (aim: close to the mean)`);
 console.log(`tiles used: ${used.size} of ${tileCount}`);
 for (const l of layouts) {
   console.log(`layout ${l.width}x${l.height}: pitch ${l.pitch.toFixed(2)} px, grid ${l.gridW}x${l.gridH} at (${l.ox}, ${l.oy})`);
 }
-console.log(`frames.bin: ${(bin.length / 1024 / 1024).toFixed(2)} MB (${(bin.length / cfg.loopSeconds / 1024).toFixed(0)} KB/s)`);
+const zip = (bufs) => deflateRawSync(Buffer.concat(bufs), { level: 9 }).length;
+for (const tr of tracks) {
+  const kb = ["counts", "skips", "tiles"].reduce((a, kind) => a + zip([tr.streams[kind]]), 0) / 1024;
+  const perFrame = tr.records.slice(1, -1).reduce((a, l) => a + l.length / 2, 0) / Math.max(1, tr.frames - 1);
+  console.log(`track ${tr.loopSeconds} s: ${tr.cells.length} cells, ${perFrame.toFixed(0)} changes/frame, about ${kb.toFixed(0)} KB zipped`);
+}
+if (threshold > 0) {
+  const lagging = tracks.reduce((a, tr) => a + tr.lagging / tr.frames, 0), error = tracks.reduce((a, tr) => a + tr.error / tr.frames, 0);
+  console.log(`threshold ${threshold}: ${lagging.toFixed(0)} cells/frame lag behind by a small change, mean look error ${(error / N).toFixed(2)} per cell (0-255 RGB)`);
+}
+const zipped = groups.reduce((a, g) => a + zip(g), 0);
+console.log(`frames.bin: ${(bin.length / 1024).toFixed(0)} KB, about ${(zipped / 1024).toFixed(0)} KB zipped (${(zipped / cfg.loopSeconds / 1024).toFixed(1)} KB/s)`);
 console.log(`wrote app/scenes/${id}/{meta.json,frames.bin,atlas_*.png}`);

@@ -20,10 +20,12 @@ for example `aurora-fjord`).
 
 ## 0. Check the package has room
 
-Roku packages must be **4 MB or less**, and alpine-dawn alone makes the package about
-2.1 MB. `make build` prints the size, and `make test` fails over the limit. If the new
-scene won't fit, stop and agree a size strategy with the user before porting. The options
-are in `ARCHITECTURE.md` under "Constraints". Don't quietly shorten an existing scene.
+Roku packages must be **4 MB or less**. The goal is up to 15 scenes, so each scene's
+`frames.bin` should be about **250 KB zipped or less**. `make build` prints each scene's
+zipped size and the package total, and `make test` fails over 4 MB. If the new scene won't
+fit, stop and agree a size strategy with the user before porting (see "Compression
+options" below). Don't quietly shrink an existing scene: every option changes how it
+looks.
 
 ## 1. Check the piece is supported
 
@@ -63,6 +65,7 @@ dissolve of two positions of a solid object shows ghosting, which needs a patch
   "start": 300,
   "loopSeconds": 120,
   "dissolveSeconds": 8,
+  "threshold": 8,
   "fit": "cover",
   "snap": true,
   "focusX": 0.5,
@@ -73,9 +76,9 @@ dissolve of two positions of a solid object shows ghosting, which needs a patch
 
 - `fps`: use the piece's `meta.fps` unless there's a reason not to.
 - `start`: seconds of piece time to skip (transients). 0 if none.
-- `loopSeconds`: the clip length. Alpine-dawn produces about 12 KB/s of data (about
-  10 KB/s once zipped), so 120 s is about 1.4 MB. Longer loops make the repeat less
-  noticeable, but they cost package space (step 0).
+- `loopSeconds`: the clip length. Longer loops make the repeat less noticeable, but they
+  cost package space in proportion (step 0). Alpine-dawn is about 5.8 KB/s zipped when
+  lossless, and 1.8 KB/s at threshold 8.
 - `dissolveSeconds`: how long the end of the clip blends into its start (cells
   switch one at a time in a fixed random order). 6 to 10 s works for slow scenes.
 - `fit`: `cover` (fill a 16:9 screen, cropping) or `contain` (letterbox). Cover
@@ -86,6 +89,12 @@ dissolve of two positions of a solid object shows ghosting, which needs a patch
   (10 px ground-coloured bars top and bottom) and 1080p uses 11 px (a slight crop).
 - `focusX` / `focusY`: where the crop is centred (0 = keep the left/top edge,
   1 = keep the right/bottom). Move it if the important part is near an edge.
+- `threshold`: the change threshold, the main size lever (see "Compression options").
+  0 is lossless. Start at 4, then judge on the TV.
+- `shortLoopSeconds` (optional): shorter loops, for cells that repeat sooner than
+  `loopSeconds`, for example `[40]` (see "Compression options").
+- `settleSeconds` (optional): how long the threshold takes to fall to 0 before the wrap.
+  Defaults to `dissolveSeconds`, so the catch-up happens inside the dissolve.
 - `module` (optional): path to a patched copy of the piece (step 4b).
 
 ## 4. Render and check
@@ -106,7 +115,11 @@ Read the stats it prints:
   `loopSeconds` (an unmatched periodic term), or a longer `dissolveSeconds`.
 - **`WARNING: frame 0 re-rendered differs`** means the piece isn't a pure
   function of `t`. See Lessons.
-- **`frames.bin`** size: keep it to a few MB. Lower `loopSeconds` or `fps` if not.
+- **`frames.bin`**, the "zipped" figure: aim for about 250 KB (step 0). If it's
+  bigger, see "Compression options".
+- **`threshold N: ... lag behind ... mean look error`**: how many cells show a slightly
+  stale colour, and by how much on average (0-255 RGB). Under about 1 has been hard to
+  see in stills. Motion is what to judge on the TV.
 - **Changed cells/frame p95/max**: the Roku draws these per frame. Alpine-dawn
   (about 270 mean, 470 max) used about 1 ms of a 66 ms budget on a Roku TV.
 
@@ -166,6 +179,11 @@ of the patch listing every change. Keep patches minimal. Common fixes:
   is added, then record the answer here.
 - `make deploy SCENE=<id>` (needs `.env`), with `make console` open in another
   terminal. Start it from Settings > Theme > Screensavers > roku-dusk > Preview.
+- To compare thresholds, run `make try SCENE=<id> THRESHOLD=<n>`. It renders with that
+  value without saving it, and sideloads. Ask the user to watch the busiest moving parts
+  (water, mist, twinkle) at a few values. Save the chosen one in the config, then
+  `make scene SCENE=<id>` and `make test-update` (`make test` fails while an override is
+  rendered).
 - Ask the user for the console `roku-dusk stats:` lines. Check that "updates"
   equals "frames", "frames" matches "expected", and apply + present stays well under the
   budget. Watch at least one loop (`loops` counts them) to judge the seam by eye.
@@ -175,6 +193,49 @@ of the patch listing every change. Keep patches minimal. Common fixes:
 In `store/listing.md`, add the scene to the scene list in the online description. Note
 one or two good frames for store screenshots, and render them with
 `node tools/preview-scene.mjs <id> --screen 1080 <frame>`.
+
+## Compression options
+
+These are listed in the order to try them. Whether a scene still looks right is a
+judgement call made on the TV, so propose the option with its size and let the user
+judge. Record what was chosen, and why, in the config's `notes`.
+
+| Option | How | Cost | What to watch for |
+|---|---|---|---|
+| **Change threshold** | `threshold` in the config | Built in. alpine-dawn (no short loop): 1,170 KB lossless, 570 KB at 4, 360 KB at 8, 240 KB at 12 (zipped) | Moving bright things over a dark, still background leave **streaks**: a cell can stay up to `threshold` away from the background forever. In alpine-dawn the clouds streaked above 4. Subtle motion can also get calmer or steppier. |
+| **Short loops** | `shortLoopSeconds` in the config, plus a patch (step 4b) that makes a busy layer repeat on that period | alpine-dawn's lake on a 40 s loop: 577 KB down to 225 KB at threshold 4 | A short loop must look natural when it repeats, so it suits texture (water, rain, twinkle), not distinct events. The patch changes the art slightly: show it on the TV. |
+| **Shorter loop** | Lower `loopSeconds` (keep it a multiple of any periodic term, and re-check patches tied to it) | Size scales with the loop: 120 s instead of 200 s saves 40% | The repeat comes round more often, and the dissolve happens more often. Fine for scenes without a memorable event. |
+| **Lower fps** | `fps` | 7.5 fps saves only about 20% after the change threshold | Visibly jerkier motion. A last resort. |
+
+### Short loops
+
+The renderer renders the whole clip, then puts each cell into the shortest of
+`shortLoopSeconds` that it repeats on **exactly**, and stores it only for that long.
+The rest stay in the main loop. What's on screen doesn't change, so a short loop can
+never add a seam. It only saves space when a layer really repeats, and a piece's
+layers usually don't, so this needs a patch. The render prints a `track` line per loop
+with its cells, changes per frame and size: that shows whether the patch worked.
+
+1. **Find the busy layer.** Count changed cells per 10-row band over a few hundred
+   frames, then find the code that draws that band. To check how much of a band's
+   motion comes from one time term, render a copy with that term frozen and count again
+   (that's how alpine-dawn's ripples turned out to be 96% of the lake's changes).
+2. **Make it repeat every S seconds.** S must divide `loopSeconds`, be a whole number
+   of frames, and be a multiple of any periodic term the layer uses. For noise that
+   drifts with `t`, crossfade it: sample at `tau = t mod S` and `tau - S`, blend by
+   `tau / S`, and rescale so it keeps its contrast. alpine-dawn's patch has a
+   `loopNoise` helper; copy it. Round `tau` (to a microsecond) so `t` and `t + S` give
+   exactly the same value.
+3. **Cut what ties it to the long loop.** Anything else in the layer that changes with
+   `t` keeps its cells in the main loop: a reflection of a moving sky, a slow transient,
+   a scrolling texture. Freeze those parts at one time (alpine-dawn's lake reflects a
+   still picture of the sky from t=300), or accept that those cells stay in the main
+   loop.
+4. **Add S to `shortLoopSeconds`, render, and read the `track` lines.** If the short
+   track is missing cells you expected, find them by row (a cell is in the short track
+   only if every frame matches the frame S seconds later).
+5. **Show the user on the TV.** Ask them to watch a full short loop and to compare the
+   layer with the original's motion.
 
 ## 7. Record what you learned
 
@@ -196,3 +257,23 @@ changed.
   cells/s); cloud cells differing across the dissolve went from 1,424 to 33. Loop is
   now 200 s, 2.31 MB. Also switched to whole-pixel cells (`snap`) after a visible
   grid at 7.2 px.
+- **Package size (Nov 2026):** a new `frames.bin` format (1-byte skips instead of 2-byte
+  cell indexes, with counts, skips and tiles in separate streams) cut alpine-dawn from
+  1.95 MB to 1.17 MB zipped, losslessly. The change threshold does the rest. Settling
+  the threshold to 0 over the last 2 s caused a burst of catch-up changes just before
+  the wrap. Settling over the whole dissolve spreads it out, for about 5% more data.
+  On the TV, thresholds above 4 left streaks behind the moving clouds, because a cell
+  can stay up to `threshold` away from the night sky for good. Kept 4.
+- **alpine-dawn, short loops (Nov 2026):** at threshold 4, the lake was about 80% of
+  the data. A ripple patch alone saved only 16%: the lake reflects the moving clouds
+  and mist, so most lake cells still never repeated. Having the lake reflect a still
+  picture of the sky made the whole lake repeat every 40 s, giving 225 KB in all.
+  Floating-point `t mod S` and a slow transient in the sun's road also kept stray
+  cells out of the short loop until they were fixed (rounded `tau`, frozen warmth).
+- **BrightScript compile errors (Nov 2026):** nothing checks BrightScript off the
+  device, so a player change can fail only on install. `make deploy` then prints
+  `Install Failure: Compilation Failed ... (line)`, and the old dev app is gone, so the
+  screensaver disappears from the list. Keep player changes small. Watch for reserved
+  words used as variable names (`pos`, `tab`, `to`, `step`, `next`, `stop`, `run`,
+  `type`) and very long `print` lines: one `print` with 22 items failed with "Syntax
+  Error" and compiled once it was split in two.

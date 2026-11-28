@@ -35,10 +35,18 @@ Approaches ruled out:
 
 ## Scene data (`app/scenes/<id>/`, generated)
 
-- **`frames.bin`:**
-  - Format: records of `u16 count`, then `count × (u16 cell, u8 tile)`, little-endian.
+- **`frames.bin`:** one or more tracks (see "Short loops" below). For each track:
   - Record 0 is all of frame 0. Records 1..N-1 are the cells that changed in each frame.
-  - Record N is the **wrap**: the changes from the last frame back to frame 0.
+    Record N is the **wrap**: the changes from the last frame back to frame 0.
+  - The records are stored as three streams, one after another, with their offsets in
+    `meta.json` (all tracks' counts first, then all skips, then all tiles):
+    - **counts:** a `u16` per record.
+    - **skips:** a byte per changed cell, the gap since the previous changed cell. 255
+      means "255 more, then read another byte".
+    - **tiles:** a byte per changed cell.
+  - Keeping each kind of byte together lets the zip's deflate compress it well. This
+    is 40% smaller than storing a 2-byte cell index per change, and it needs no
+    decompressor on the Roku.
 - **`atlas_<h>.png`:** one anti-aliased dot per (glyph, palette colour), drawn on the
   ground colour, for each screen height. Tile 0 is blank. Tile ids fit in a byte, so a
   piece can have at most 84 colours.
@@ -61,6 +69,20 @@ Approaches ruled out:
   depend on what was rendered before it. For example, alpine-dawn caches its palette
   lookups. The renderer renders every needed time once, then renders for real, so the
   output is a pure function of `t`. It warns if frame 0 re-renders differently.
+- **Change threshold (lossy, per scene):** a cell only updates when its new look
+  differs from what's on screen by more than `threshold`. The look is the dot's colour
+  blended with the ground by the dot's area, and the difference is an RGB distance.
+  Small changes accumulate until they cross the threshold, so nothing drifts far. Near
+  the end of the loop, the threshold falls to 0 so the wrap restores frame 0 exactly.
+  Most changes in a frame are small colour shifts. The catch is that a cell can stay
+  up to `threshold` away from its true colour for good, which shows as streaks behind
+  moving bright things on a dark, still background.
+- **Short loops:** `frames.bin` holds one or more **tracks**, each owning a set of cells
+  and looping on its own. After rendering the whole clip, the renderer puts each cell
+  in the shortest loop it repeats on exactly (`shortLoopSeconds`). The rest stay in the
+  main track. The player advances every track one record per frame. The picture is
+  identical to a single track, so this can't add a seam. It only pays off when a patch
+  makes a busy layer repeat on a short period (alpine-dawn's lake: 40 s).
 - **Cover fit with whole-pixel cells (`snap`):**
   - Scenes are 2:1, and filling a 16:9 screen crops the sides.
   - A fractional cell pitch (7.2 px) fills the screen exactly but alternates 7 and 8 px
@@ -74,8 +96,10 @@ Approaches ruled out:
 These are alpine-dawn's numbers: 15 fps, 3,000 frames, a 200 s loop.
 
 - **Data:**
-  - About 264 changed cells per frame on average (p95 355, max 438).
-  - `frames.bin` is 2.31 MB, and about 2.0 MB once zipped.
+  - Lossless: about 264 changed cells per frame on average (p95 355, max 438), and
+    1.17 MB zipped.
+  - As shipped, at threshold 4 with the lake on a 40 s loop: about 122 changed cells
+    per frame, and about 0.23 MB zipped.
 - **On a Philips Roku TV (720p UI):**
   - Applying a frame takes about 1–3 ms, and presenting it under 1 ms.
   - The budget at 15 fps is 66 ms, so the player is roughly 95% idle.
@@ -83,16 +107,16 @@ These are alpine-dawn's numbers: 15 fps, 3,000 frames, a 200 s loop.
 
 ## Constraints and open questions
 
-- **Package size (the main constraint):** Roku certification 3.7 requires the package to
-  be **4 MB or less**. alpine-dawn alone makes the package 2.1 MB, so a second scene at
-  the same settings won't fit. `make test` enforces the limit. Options, roughly from
-  cheapest to largest:
-  - Shorter loops or a lower fps per scene.
-  - A more compact encoding. For example, store each changed cell as a 1-byte skip
-    instead of a 2-byte cell index. `xz` shrinks `frames.bin` to 1.37 MB, which shows
-    there's slack.
-  - Download scene data at runtime instead of shipping it in the package. This needs
-    hosting and network access.
+- **Package size (the main constraint):**
+  - Roku certification 3.7 requires the package to be **4 MB or less**, and `make test`
+    enforces it.
+  - Only `app/` is packaged. After the icons and code, that leaves about 3.8 MB, so 15
+    scenes means about 250 KB per scene. `make build` prints each scene's size.
+  - The per-scene levers are the change threshold, short loops, the loop length and
+    fps. The porting skill's "Compression options" section compares them.
+    Choosing between them is a judgement made on the TV.
+  - Downloading scene data at runtime is the fallback if 15 scenes don't fit. It needs
+    hosting and network access, and it adds latency.
 - **Choosing a scene:** `main.brs` plays one hard-coded scene. A collection needs a rule:
   random per start, rotating, or a choice in `RunScreenSaverSettings()`.
 - **Pieces the pipeline can't port yet:**

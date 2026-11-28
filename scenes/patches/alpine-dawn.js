@@ -6,6 +6,19 @@
 //      match (8 -> 3, 16 -> 6), so the texture still wraps seamlessly.
 //   2. Cloud scroll speed 0.8 -> CW / CLOUD_LOOP = 1.2 cells/s, so it wraps every
 //      CLOUD_LOOP = 200 s (must equal loopSeconds in scenes/alpine-dawn.json).
+// And one in the lake, so the ripples (most of the scene's motion) repeat every
+// RIPPLE_LOOP seconds and the renderer can store them as a short loop:
+//   3. Each ripple noise is crossfaded between time tau = t mod RIPPLE_LOOP and
+//      tau - RIPPLE_LOOP, rescaled so the ripples keep their strength mid-fade
+//      (loopNoise). Both fade in and out moving at the same speed and direction, so
+//      the ripples flow as before; the pattern just evolves a little differently.
+//      RIPPLE_LOOP must be a multiple of the 8 s sun pulse, divide CLOUD_LOOP, and
+//      be listed in shortLoopSeconds in scenes/alpine-dawn.json.
+//   4. The lake reflects a still picture of the sky and range, taken at t =
+//      REFLECT_T, instead of the live one. The ripples still move it, but the
+//      reflected clouds, mist and stars don't drift, so the whole lake repeats
+//      every RIPPLE_LOOP seconds. The sun's road on the water uses the light's
+//      warmth at REFLECT_T too (it was still warming by a fraction of a percent).
 // Everything else is unchanged.
 export const meta = {
     name: "alpine dawn",
@@ -55,6 +68,15 @@ function noise(x, y, period) {
     const a = hash(x0, yi), b = hash(x1, yi), c = hash(x0, yi + 1), d = hash(x1, yi + 1);
     return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
+// patched: noise that repeats every `loop` seconds of t (see change 3 at the top).
+function loopNoise(at, t, loop) {
+    // rounded to a microsecond, so t and t + loop give exactly the same tau
+    const tau = Math.round((((t % loop) + loop) % loop) * 1e6) / 1e6, a = tau / loop;
+    const v = (1 - a) * (at(tau) - 0.5) + a * (at(tau - loop) - 0.5);
+    return 0.5 + v / Math.sqrt((1 - a) * (1 - a) + a * a);
+}
+const RIPPLE_LOOP = 40; // patched
+const REFLECT_T = 300; // patched
 function fbm(x, y, octaves, period) {
     let s = 0, n = 0, amp = 0.5, f = 1;
     for (let i = 0; i < octaves; i++) {
@@ -326,7 +348,14 @@ export default function alpineDawn() {
     const floor = new Float32Array(N);
     const fade = new Float32Array(N).fill(1);
     const wisp = new Float32Array(W);
-    return (t, { color } = {}) => {
+    let still = null; // patched: the picture above at REFLECT_T, for the lake
+    const warmStill = 0.75 - 0.5 * Math.exp(-REFLECT_T / 60);
+    const frame = (t, { color } = {}) => {
+        if (!still && t !== REFLECT_T) {
+            frame(REFLECT_T);
+            still = [AR.slice(), AG.slice(), AB.slice()];
+        }
+        const [RR, RG, RB] = still ?? [AR, AG, AB];
         const warm = 0.75 - 0.5 * Math.exp(-t / 60); // rose first light warming toward gold
         const line = 6 + 4 * Math.exp(-t / 70); // the sunlit line creeps down the slopes
         const drift = t * 1.1;
@@ -461,17 +490,17 @@ export default function alpineDawn() {
             const d = (y - SHORE) / LR;
             for (let x = 0; x < W; x++) {
                 const k = r * W + x;
-                const w1 = noise(x * 0.045 + t * 0.06, y * 0.5 - t * 0.35, 0);
-                const w2 = noise(x * 0.12 - t * 0.1, y * 1.1 - t * 0.7, 0);
+                const w1 = loopNoise((t) => noise(x * 0.045 + t * 0.06, y * 0.5 - t * 0.35, 0), t, RIPPLE_LOOP); // patched
+                const w2 = loopNoise((t) => noise(x * 0.12 - t * 0.1, y * 1.1 - t * 0.7, 0), t, RIPPLE_LOOP); // patched
                 const sway = (w1 - 0.5) * (0.4 + 1.4 * d) + (w2 - 0.5) * 0.5;
                 const sx = Math.max(0, Math.min(W - 1, Math.round(x + sway)));
                 const sr = Math.max(0, Math.min(SR - 1, Math.round(src[(r - SHORE) * W + x] + (w2 - 0.5) * 0.6 * d)));
                 const sk = sr * W + sx;
                 const refl = 0.68 - 0.32 * d;
-                const w3 = noise(x * 0.03 + t * 0.04, y * 1.9 - t * 0.45, 0);
+                const w3 = loopNoise((t) => noise(x * 0.03 + t * 0.04, y * 1.9 - t * 0.45, 0), t, RIPPLE_LOOP); // patched
                 const lift = 1 + (w3 - 0.5) * (0.4 + 0.5 * d); // long, faint ripple lines
                 // the water gives back a little less colour than it was sent
-                const ar = AR[sk], ag = AG[sk], ab = AB[sk];
+                const ar = RR[sk], ag = RG[sk], ab = RB[sk]; // patched: was AR, AG, AB
                 const grey = (ar + ag + ab) / 3;
                 const deep = (hz[k] - 0.5) * 0.1 * d; // slow unevenness in the dark water
                 let cr = 0.02 + deep + mix(grey, ar, 0.75) * refl * lift;
@@ -480,7 +509,7 @@ export default function alpineDawn() {
                 // the sun's road
                 const roadW = 1.5 + (y - SHORE) * 0.45;
                 const road = Math.exp(-(((x + 0.5 - SUN[0]) / roadW) ** 2));
-                const glint = smooth(0.55, 0.85, w2) * road * (0.5 + 0.5 * warm);
+                const glint = smooth(0.55, 0.85, w2) * road * (0.5 + 0.5 * (still ? warmStill : warm)); // patched: was warm
                 cr += glint;
                 cg += glint * 0.8;
                 cb += glint * 0.6;
@@ -542,4 +571,5 @@ export default function alpineDawn() {
             lines.push(out.slice(r * W, (r + 1) * W).join(""));
         return lines.join("\n");
     };
+    return frame;
 }

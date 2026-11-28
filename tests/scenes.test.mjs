@@ -28,10 +28,18 @@ for (const id of ids) {
       assert.equal(mismatched, 0, `${mismatched} cells differ from frame 0 after the wrap`);
     });
 
-    test("the loop seam is no bigger than a busy frame (p95)", () => {
+    test("the rendered threshold matches the config (no THRESHOLD override left over)", () => {
+      assert.equal(meta.threshold, cfg.threshold ?? 0, "rendered with a THRESHOLD override: run make scene SCENE=" + id);
+    });
+
+    // Compared with the end of the loop, where the change threshold has settled to
+    // 0 (with no threshold, that's an ordinary stretch of frames).
+    test("the loop seam is no bigger than a busy frame near the end (p95)", () => {
       const { changes, wrap } = decodeFrames(meta, bin);
-      const p95 = [...changes].sort((a, b) => a - b)[Math.floor(changes.length * 0.95)];
-      assert.ok(wrap <= p95, `wrap changes ${wrap} cells; p95 frame is ${p95}`);
+      const settle = Math.round((cfg.settleSeconds ?? cfg.dissolveSeconds ?? 2) * meta.fps);
+      const tail = changes.slice(-Math.max(settle, 1)).sort((a, b) => a - b);
+      const p95 = tail[Math.floor(tail.length * 0.95)];
+      assert.ok(wrap <= p95, `wrap changes ${wrap} cells; p95 of the last ${settle} frames is ${p95}`);
     });
 
     for (const layout of meta.layouts) {

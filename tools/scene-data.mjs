@@ -20,39 +20,80 @@ export function loadScene(id) {
   };
 }
 
-// Replays frames.bin. Calls onFrame(index, tiles) after each frame is applied
-// (tiles is reused: copy it to keep it). Returns per-frame change counts, the
-// wrap record's size, and whether the wrap restores frame 0 exactly.
-// Throws if a record points outside the grid or the tile set, or if the data
-// doesn't end exactly after the wrap record.
+// Replays frames.bin (format: see tools/render-scene.mjs) the way the player does:
+// every track advances once per frame and wraps at its own end. Calls
+// onFrame(index, tiles) after each frame is applied (tiles is reused: copy it to
+// keep it). Returns per-frame change counts, the wrap's size, and whether the wrap
+// restores frame 0 exactly. Throws if a record points outside the grid or the tile
+// set, if two tracks write the same cell, or if any stream isn't used up exactly.
 export function decodeFrames(meta, bin, onFrame = () => {}) {
   const n = meta.cols * meta.rows;
   const tiles = new Uint8Array(n);
-  let off = 0;
-  const apply = () => {
-    if (off + 2 > bin.length) throw new Error(`frames.bin ends early at byte ${off}`);
-    const count = bin.readUInt16LE(off);
-    off += 2;
-    if (off + count * 3 > bin.length) throw new Error(`record at byte ${off - 2} runs past the end`);
-    for (let j = 0; j < count; j++, off += 3) {
-      const k = bin.readUInt16LE(off), t = bin[off + 2];
+  const owner = new Int8Array(n).fill(-1);
+  const tracks = meta.tracks.map((tr, j) => ({
+    ...tr,
+    index: j,
+    co: tr.countsOffset,
+    so: tr.skipsOffset,
+    to: tr.tilesOffset,
+    cur: 0,
+  }));
+  // A track's streams end where the next track's (or the next kind's) begin.
+  const starts = tracks.flatMap((tr) => [tr.countsOffset, tr.skipsOffset, tr.tilesOffset]).concat(bin.length).sort((a, b) => a - b);
+  const endOf = (start) => starts.find((s) => s > start) ?? bin.length;
+  for (const tr of tracks) {
+    tr.coEnd = endOf(tr.countsOffset);
+    tr.soEnd = endOf(tr.skipsOffset);
+    tr.toEnd = endOf(tr.tilesOffset);
+  }
+
+  const apply = (tr) => {
+    if (tr.co + 2 > tr.coEnd) throw new Error(`track ${tr.index}: counts stream ends early`);
+    const count = bin.readUInt16LE(tr.co);
+    tr.co += 2;
+    let k = -1;
+    for (let j = 0; j < count; j++) {
+      let skip;
+      do {
+        if (tr.so >= tr.soEnd) throw new Error(`track ${tr.index}: skips stream runs past its end`);
+        skip = bin[tr.so++];
+        k += skip === 255 ? 255 : skip + 1;
+      } while (skip === 255);
       if (k >= n) throw new Error(`cell ${k} is outside the ${n}-cell grid`);
+      if (owner[k] === -1) owner[k] = tr.index;
+      else if (owner[k] !== tr.index) throw new Error(`cell ${k} is written by tracks ${owner[k]} and ${tr.index}`);
+      if (tr.to >= tr.toEnd) throw new Error(`track ${tr.index}: tiles stream runs past its end`);
+      const t = bin[tr.to++];
       if (t >= meta.tileCount) throw new Error(`tile ${t} is outside the ${meta.tileCount}-tile atlas`);
       tiles[k] = t;
     }
     return count;
   };
+  // Applies a track's next record; after its wrap record it starts again at record 1.
+  const advance = (tr) => {
+    const count = apply(tr);
+    if (tr.cur === tr.frameCount - 1) {
+      if (tr.co !== tr.coEnd || tr.so !== tr.soEnd || tr.to !== tr.toEnd) {
+        throw new Error(`track ${tr.index}: streams not used up exactly after its wrap`);
+      }
+      Object.assign(tr, tr.resume, { cur: 0 });
+    } else tr.cur++;
+    return count;
+  };
 
+  for (const tr of tracks) {
+    apply(tr);
+    tr.resume = { co: tr.co, so: tr.so, to: tr.to };
+  }
+  const frame0 = tiles.slice();
+  onFrame(0, tiles);
   const changes = []; // per frame 1..N-1
-  let frame0 = null;
-  for (let f = 0; f < meta.frameCount; f++) {
-    const count = apply();
-    if (f === 0) frame0 = tiles.slice();
-    else changes.push(count);
+  for (let f = 1; f < meta.frameCount; f++) {
+    changes.push(tracks.reduce((sum, tr) => sum + advance(tr), 0));
     onFrame(f, tiles);
   }
-  const wrap = apply();
-  if (off !== bin.length) throw new Error(`decoded ${off} of ${bin.length} bytes`);
+  const wrap = tracks.reduce((sum, tr) => sum + advance(tr), 0);
+  for (const tr of tracks) if (tr.cur !== 0) throw new Error(`track ${tr.index} (${tr.frameCount} frames) doesn't divide the clip`);
   let mismatched = 0;
   for (let k = 0; k < n; k++) if (tiles[k] !== frame0[k]) mismatched++;
   return { changes, wrap, mismatched };

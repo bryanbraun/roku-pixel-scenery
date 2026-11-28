@@ -11,9 +11,15 @@ ROKU_USER ?= rokudev
 SCENES   := $(basename $(notdir $(wildcard scenes/*.json)))
 SCENE    ?= alpine-dawn
 SCENE_META := $(SCENES:%=$(APP_DIR)/scenes/%/meta.json)
-CURL     := curl --silent --show-error --fail --user $(ROKU_USER):$(ROKU_PASSWORD) --digest
+# The installer answers 400 when an install fails, with the reason (such as a compile
+# error and its line number) in the body, so deploy uses CURL_RAW (no --fail).
+CURL_RAW := curl --silent --show-error --user $(ROKU_USER):$(ROKU_PASSWORD) --digest
+CURL     := $(CURL_RAW) --fail
 
-.PHONY: help scene scenes preview pieces test test-update build images deploy remove screenshot console clean check-env
+# THRESHOLD overrides a scene's change threshold for `make try` (see the porting skill).
+THRESHOLD ?=
+
+.PHONY: help scene scenes preview pieces test test-update build try images deploy remove screenshot console clean check-env
 
 help:
 	@echo "make pieces       List the ascii.rest pieces that can be ported, and which are done"
@@ -24,6 +30,7 @@ help:
 	@echo "make images       Regenerate the app icons from art/icon.png (needs ImageMagick)"
 	@echo "make build        Render any stale scenes ($(SCENES)) and zip app/ into $(ZIP)"
 	@echo "make deploy       Build and sideload to the Roku at ROKU_IP"
+	@echo "make try          Render SCENE with THRESHOLD=<n> (not saved) and sideload it, to judge on the TV"
 	@echo "make remove       Uninstall the sideloaded dev app"
 	@echo "make screenshot   Save a screenshot of the dev app to $(OUT_DIR)/"
 	@echo "make console      Open the screensaver debug console (port 8087)"
@@ -55,6 +62,7 @@ build: $(SCENE_META)
 	@mkdir -p $(OUT_DIR)
 	@rm -f $(ZIP)
 	cd $(APP_DIR) && zip -q -r -9 ../$(ZIP) . -x '.*' -x '*/.*'
+	@for s in $(SCENES); do zipinfo -l $(ZIP) "scenes/$$s/frames.bin" | awk -v s=$$s '$$NF ~ /frames.bin$$/ {printf "  %s: %.0f KB zipped (aim: 250 KB or less, for 15 scenes)\n", s, $$6/1024}'; done
 	@echo "Built $(ZIP) ($$(wc -c < $(ZIP) | awk '{printf "%.2f", $$1/1048576}') MB of the 4 MB limit)"
 
 test: build
@@ -63,12 +71,19 @@ test: build
 test-update: build
 	node --test --test-update-snapshots tests/*.test.mjs
 
+# Renders with a threshold that isn't in scenes/<id>.json, so `make test` fails
+# until you run `make scene SCENE=<id>` (or save the value in the config).
+try: check-env
+	@test -n "$(THRESHOLD)" || (echo "usage: make try SCENE=<id> THRESHOLD=<n>"; exit 1)
+	THRESHOLD=$(THRESHOLD) node tools/render-scene.mjs $(SCENE)
+	@$(MAKE) --no-print-directory deploy
+
 deploy: check-env build
 	@echo "Sideloading to $(ROKU_IP)..."
-	@resp=$$($(CURL) --form-string "mysubmit=Replace" -F "archive=@$(ZIP)" \
+	@resp=$$($(CURL_RAW) --form-string "mysubmit=Replace" -F "archive=@$(ZIP)" \
 		"http://$(ROKU_IP)/plugin_install") || exit 1; \
-	status=$$(echo "$$resp" | grep -oE "Install Success|Identical to previous version|Install Failure[^<\"]*|Application Received[^<\"]*" | sort -u); \
-	if [ -z "$$status" ]; then echo "Uploaded, but no install status found in the response."; else echo "$$status"; fi; \
+	status=$$(echo "$$resp" | grep -oE "Install Success|Identical to previous version|Install Failure[^<\"]*|Application Received[^<\"]*" | sed -E 's/(\\)+n/ /g; s/ +$$//' | sort -u); \
+	if [ -z "$$status" ]; then echo "Uploaded, but no install status found in the response."; exit 1; else echo "$$status"; fi; \
 	echo "$$status" | grep -q "Install Failure" && exit 1 || true
 
 remove: check-env
