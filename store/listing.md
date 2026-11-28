@@ -47,6 +47,9 @@ and 1500 are good. Once there are several scenes, use one screenshot per scene.
 - More scenes. A collection needs a way to choose between them, and each scene has to
   fit its share of the 4 MB package limit (see ARCHITECTURE.md).
 - Testing on a low-end Roku device, not just a Roku TV.
-- A privacy policy URL and a terms URL, if the dashboard requires them for a free
-  screensaver that collects no data.
+- Publishing the repo at `bryanbraun/roku-pixel-scenery`, so the privacy policy
+  ([PRIVACY.md](../PRIVACY.md)) and terms ([TERMS.md](../TERMS.md)) have live URLs:
+  `https://github.com/bryanbraun/roku-pixel-scenery/blob/main/PRIVACY.md` and
+  `.../blob/main/TERMS.md`. Keep PRIVACY.md accurate if the app ever starts using the
+  network or saving data.
 - A final version number in `app/manifest`.
