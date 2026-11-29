@@ -319,7 +319,7 @@ export default function alpineDawn() {
     const hz = new Float32Array(N);
     for (let k = 0; k < N; k++)
         hz[k] = fbm((k % W) * 0.03, Math.floor(k / W) * 0.06, 3, 0);
-    // the sky's colour at a point, for the sky itself and as haze on the peaks
+    // the sky's color at a point, for the sky itself and as haze on the peaks
     const skyR = new Float32Array(SR * W), skyG = new Float32Array(SR * W), skyB = new Float32Array(SR * W);
     const glowA = new Float32Array(SR * W);
     for (let r = 0; r < SR; r++) {
@@ -499,7 +499,7 @@ export default function alpineDawn() {
                 const refl = 0.68 - 0.32 * d;
                 const w3 = loopNoise((t) => noise(x * 0.03 + t * 0.04, y * 1.9 - t * 0.45, 0), t, RIPPLE_LOOP); // patched
                 const lift = 1 + (w3 - 0.5) * (0.4 + 0.5 * d); // long, faint ripple lines
-                // the water gives back a little less colour than it was sent
+                // the water gives back a little less color than it was sent
                 const ar = RR[sk], ag = RG[sk], ab = RB[sk]; // patched: was AR, AG, AB
                 const grey = (ar + ag + ab) / 3;
                 const deep = (hz[k] - 0.5) * 0.1 * d; // slow unevenness in the dark water
@@ -559,7 +559,7 @@ export default function alpineDawn() {
                 out[k] = DOTS[step];
                 if (color) {
                     const want = step ? Math.min(1, (level + 0.06) / COVER[step]) : 0;
-                    // dim cells keep some of their darkness in the colour too, so the
+                    // dim cells keep some of their darkness in the color too, so the
                     // shadows sit back in deep blues rather than as a bright fine screen
                     const s = ((0.3 + 0.7 * want) * mix(0.5, 1, smooth(0.08, 0.5, peak))) / peak;
                     color[k] = nearest(clamp(cr * s), clamp(cg * s), clamp(cbl * s));

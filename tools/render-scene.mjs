@@ -6,11 +6,11 @@
 //   node tools/render-scene.mjs alpine-dawn
 //
 // Output (app/scenes/<id>/):
-//   meta.json        grid, fps, frame count, ground colour, tile count, and one
+//   meta.json        grid, fps, frame count, ground color, tile count, and one
 //                    layout per roScreen size (cell pitch, crop offset, per-column
 //                    and per-row pixel edges)
 //   atlas_<h>.png    tiles for screen height <h>: one opaque slot per (dot glyph,
-//                    palette colour), tile 0 = blank
+//                    palette color), tile 0 = blank
 //   frames.bin       one or more tracks (meta.tracks). Each track owns a set of
 //                    cells and loops on its own: the main track over the whole clip,
 //                    and one per `shortLoopSeconds` entry (see "Short loops" below).
@@ -34,11 +34,16 @@
 //
 // Change threshold (lossy, `threshold` in the config, default 0 = lossless): a cell
 // is only updated when its new look differs from what's on screen by more than
-// `threshold` (RGB distance of the dot's colour blended with the ground by its
+// `threshold` (RGB distance of the dot's color blended with the ground by its
 // area). Small changes accumulate until they cross it. Over the last
 // `settleSeconds` (default: the dissolve) it falls to 0, so the backlog drains
 // inside the dissolve and the wrap lands exactly on frame 0. THRESHOLD=<n> in the
 // environment overrides the config, for trying values (`make try`).
+// Catch-up (always on, CATCH_UP_SECONDS): a cell whose piece color has stayed the
+// same for 3 s is updated even if it is within the threshold. Without it, a cell
+// can stay up to `threshold` away from a still background for good, which shows as
+// streaks behind moving things on a dark sky. Moving areas keep changing, so they
+// still save nearly as much. Shorter catch-ups cost more data for little gain.
 //
 // Seamless loop: frame i shows the piece at t = start + dissolve + i/fps. Over the
 // last `dissolveSeconds`, cells switch one by one (random per-cell order) to the
@@ -81,7 +86,7 @@ const piece = cfg.module
   : await import(`ascii.rest/pieces/${cfg.piece}`);
 const { meta } = piece;
 const { cols, rows, palette, ground } = meta;
-if (!palette || !ground) throw new Error(`${cfg.piece} has no palette/ground; only coloured pieces are supported`);
+if (!palette || !ground) throw new Error(`${cfg.piece} has no palette/ground; only colored pieces are supported`);
 if ((meta.cell ?? 2) !== 1) throw new Error(`${cfg.piece} has non-square cells (cell=${meta.cell}); not supported yet`);
 
 const fps = cfg.fps ?? meta.fps;
@@ -94,6 +99,8 @@ const P = palette.length;
 const threshold = process.env.THRESHOLD !== undefined && process.env.THRESHOLD !== "" ? Number(process.env.THRESHOLD) : (cfg.threshold ?? 0);
 if (!(threshold >= 0)) throw new Error(`threshold must be a number >= 0, got ${process.env.THRESHOLD ?? cfg.threshold}`);
 const settleFrames = Math.round((cfg.settleSeconds ?? cfg.dissolveSeconds ?? 2) * fps);
+const CATCH_UP_SECONDS = 3;
+const catchUp = Math.round(CATCH_UP_SECONDS * fps);
 const tileCount = 1 + GLYPH_ORDER.length * P;
 if (tileCount > 255) throw new Error(`too many tiles (${tileCount}) for a u8 tile id`);
 const tileOf = (ch, colorIndex) => {
@@ -107,7 +114,7 @@ const outDir = join(ROOT, "app", "scenes", id);
 mkdirSync(outDir, { recursive: true });
 
 // --- render ----------------------------------------------------------------
-console.log(`${id}: ${cols}x${rows}, ${P} colours, ${frameCount} frames at ${fps} fps from t=${start}s, dissolve ${dissolveFrames} frames, threshold ${threshold}`);
+console.log(`${id}: ${cols}x${rows}, ${P} colors, ${frameCount} frames at ${fps} fps from t=${start}s, dissolve ${dissolveFrames} frames, threshold ${threshold}`);
 let t0 = performance.now();
 const frame = piece.default();
 const setupMs = performance.now() - t0;
@@ -128,7 +135,7 @@ const mainT = (i) => start + dissolveFrames / fps + i / fps;
 const earlyT = (j) => start + j / fps;
 
 // Pieces may cache work in ways that make a frame depend on what was rendered
-// before it (alpine-dawn's nearest-palette LUT keeps the first answer per colour
+// before it (alpine-dawn's nearest-palette LUT keeps the first answer per color
 // bucket). One warm-up pass over every needed time fills those caches, so the
 // real pass is a pure function of t and the loop seam matches exactly.
 t0 = performance.now();
@@ -144,7 +151,7 @@ for (let k = 0; k < N; k++) {
   order[k] = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-// How each tile looks from a distance: its ink colour blended with the ground by
+// How each tile looks from a distance: its ink color blended with the ground by
 // the dot's share of the cell. Used by the change threshold.
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
 const groundRgb = hex(ground);
@@ -235,14 +242,16 @@ for (const tr of tracks) {
   tr.records = [];
   tr.lagging = 0;
   tr.error = 0;
+  const still = new Uint16Array(N); // frames each cell has kept its current tile
   for (let i = 0; i < tr.frames; i++) {
     const cur = clip[i];
     const T = i === 0 ? 0 : threshold * Math.min(1, (tr.frames - 1 - i) / settle);
     const list = [];
     for (const k of tr.cells) {
+      still[k] = i > 0 && clip[i - 1][k] === cur[k] ? Math.min(65535, still[k] + 1) : 0;
       if (shown[k] === cur[k]) continue;
       const d = lookDist(shown[k], cur[k]);
-      if (d > T) list.push(k, cur[k]), (shown[k] = cur[k]);
+      if (d > T || still[k] >= catchUp) list.push(k, cur[k]), (shown[k] = cur[k]);
       else tr.lagging++, (tr.error += d);
     }
     tr.records.push(list);

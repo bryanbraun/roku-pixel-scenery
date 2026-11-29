@@ -7,10 +7,13 @@ APP_DIR  := app
 OUT_DIR  := out
 ZIP      := $(OUT_DIR)/roku-dusk.zip
 ROKU_USER ?= rokudev
-# Every scenes/<id>.json is rendered and packaged. SCENE picks one for `scene` and `preview`.
+# Every scenes/<id>.json is a scene. The screensaver plays a random packaged scene.
+# SCENE=<id> picks one: `scene`, `preview` and `try` need it, and with `build` or
+# `deploy` it packages only that scene, to preview it on the Roku.
 SCENES   := $(basename $(notdir $(wildcard scenes/*.json)))
-SCENE    ?= alpine-dawn
-SCENE_META := $(SCENES:%=$(APP_DIR)/scenes/%/meta.json)
+SCENE    ?=
+PACKAGED := $(if $(SCENE),$(SCENE),$(SCENES))
+PACKAGED_META := $(PACKAGED:%=$(APP_DIR)/scenes/%/meta.json)
 # The installer answers 400 when an install fails, with the reason (such as a compile
 # error and its line number) in the body, so deploy uses CURL_RAW (no --fail).
 CURL_RAW := curl --silent --show-error --user $(ROKU_USER):$(ROKU_PASSWORD) --digest
@@ -19,18 +22,18 @@ CURL     := $(CURL_RAW) --fail
 # THRESHOLD overrides a scene's change threshold for `make try` (see the porting skill).
 THRESHOLD ?=
 
-.PHONY: help scene scenes preview pieces test test-update build try images deploy remove screenshot console clean check-env
+.PHONY: help scene scenes preview pieces test test-update build try images deploy remove screenshot console clean check-env check-scene
 
 help:
 	@echo "make pieces       List the ascii.rest pieces that can be ported, and which are done"
-	@echo "make scene        Render SCENE=$(SCENE) offline (always), using scenes/$(SCENE).json"
-	@echo "make preview      Check SCENE's loop and write 720p PNGs to $(OUT_DIR)/preview"
-	@echo "make test         Build, then run the tests in tests/"
+	@echo "make scene        Render SCENE=<id> offline (always), using scenes/<id>.json"
+	@echo "make preview      Check SCENE=<id>'s loop and write 720p PNGs to $(OUT_DIR)/preview"
+	@echo "make test         Build every scene, then run the tests in tests/"
 	@echo "make test-update  Build, then accept the current rendered output as the new snapshot"
 	@echo "make images       Regenerate the app icons from art/icon.png (needs ImageMagick)"
-	@echo "make build        Render any stale scenes ($(SCENES)) and zip app/ into $(ZIP)"
-	@echo "make deploy       Build and sideload to the Roku at ROKU_IP"
-	@echo "make try          Render SCENE with THRESHOLD=<n> (not saved) and sideload it, to judge on the TV"
+	@echo "make build        Render any stale scenes and zip app/ into $(ZIP) (SCENE=<id>: only that scene)"
+	@echo "make deploy       Build and sideload to the Roku at ROKU_IP (SCENE=<id>: only that scene)"
+	@echo "make try          Render SCENE=<id> with THRESHOLD=<n> (not saved) and sideload only it"
 	@echo "make remove       Uninstall the sideloaded dev app"
 	@echo "make screenshot   Save a screenshot of the dev app to $(OUT_DIR)/"
 	@echo "make console      Open the screensaver debug console (port 8087)"
@@ -50,30 +53,38 @@ images:
 $(APP_DIR)/scenes/%/meta.json: scenes/%.json $$(wildcard scenes/patches/$$*.js) tools/render-scene.mjs tools/png.mjs package-lock.json
 	node tools/render-scene.mjs $*
 
-scenes: $(SCENE_META)
+scenes: $(SCENES:%=$(APP_DIR)/scenes/%/meta.json)
 
-scene:
+check-scene:
+	@test -n "$(SCENE)" || (echo "Set SCENE=<id>. Scenes: $(SCENES)"; exit 1)
+	@test -f scenes/$(SCENE).json || (echo "No scenes/$(SCENE).json. Scenes: $(SCENES)"; exit 1)
+
+scene: check-scene
 	node tools/render-scene.mjs $(SCENE)
 
-preview: $(APP_DIR)/scenes/$(SCENE)/meta.json
+preview: check-scene $(PACKAGED_META)
 	node tools/preview-scene.mjs $(SCENE)
 
-build: $(SCENE_META)
+# The app without any scenes, then only the packaged scenes' folders.
+build: $(if $(SCENE),check-scene) $(PACKAGED_META)
 	@mkdir -p $(OUT_DIR)
 	@rm -f $(ZIP)
-	cd $(APP_DIR) && zip -q -r -9 ../$(ZIP) . -x '.*' -x '*/.*'
-	@for s in $(SCENES); do zipinfo -l $(ZIP) "scenes/$$s/frames.bin" | awk -v s=$$s '$$NF ~ /frames.bin$$/ {printf "  %s: %.0f KB zipped (aim: 250 KB or less, for 15 scenes)\n", s, $$6/1024}'; done
-	@echo "Built $(ZIP) ($$(wc -c < $(ZIP) | awk '{printf "%.2f", $$1/1048576}') MB of the 4 MB limit)"
+	cd $(APP_DIR) && zip -q -r -9 ../$(ZIP) . -x '.*' -x '*/.*' -x 'scenes/*' && zip -q -r -9 ../$(ZIP) $(PACKAGED:%=scenes/%) -x '*/.*'
+	@for s in $(PACKAGED); do zipinfo -l $(ZIP) "scenes/$$s/frames.bin" | awk -v s=$$s '$$NF ~ /frames.bin$$/ {printf "  %s: %.0f KB zipped (goal: 250 KB or less; limit: 500 KB)\n", s, $$6/1024}'; done
+	@echo "Built $(ZIP) with $(words $(PACKAGED)) scene(s) ($$(wc -c < $(ZIP) | awk '{printf "%.2f", $$1/1048576}') MB of the 4 MB limit)"
 
-test: build
+# Tests always build the full package (every scene).
+test:
+	@$(MAKE) --no-print-directory build SCENE=
 	node --test tests/*.test.mjs
 
-test-update: build
+test-update:
+	@$(MAKE) --no-print-directory build SCENE=
 	node --test --test-update-snapshots tests/*.test.mjs
 
 # Renders with a threshold that isn't in scenes/<id>.json, so `make test` fails
 # until you run `make scene SCENE=<id>` (or save the value in the config).
-try: check-env
+try: check-env check-scene
 	@test -n "$(THRESHOLD)" || (echo "usage: make try SCENE=<id> THRESHOLD=<n>"; exit 1)
 	THRESHOLD=$(THRESHOLD) node tools/render-scene.mjs $(SCENE)
 	@$(MAKE) --no-print-directory deploy

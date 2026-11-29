@@ -1,0 +1,21 @@
+{
+  "piece": "desert-night",
+  "module": "scenes/patches/desert-night.js",
+  "fps": 15,
+  "start": 10,
+  "dissolveSeconds": 8,
+  "threshold": 4,
+  "fit": "cover",
+  "snap": true,
+  "focusX": 0.5,
+  "focusY": 0.5,
+  "loopSeconds": 120,
+  "notes": [
+    "Time inputs: star twinkle, sand glints along the dune crests and the lamps are sines with per-cell rates; the airglow drifts with noise at 0.3 cells/s; one meteor per 7 s window at a hashed time and place. No transients.",
+    "Star twinkle and sand glints were about 95% of the changes (frozen-term renders: 401 KB in all, 211 KB with glints frozen, 195 KB with stars frozen, meteors only about 5 KB). The patch rounds their rates to whole cycles per 30 s, so 18,600 cells go in a 30 s short loop. Meteors and the airglow stay in the 120 s main loop, which still dissolves (about 320 cells).",
+    "401 KB -> 150 KB. A 20 s short loop gives 113 KB, a 40 s one 190 KB. SHORT in the patch must be in shortLoopSeconds."
+  ],
+  "shortLoopSeconds": [
+    30
+  ]
+}

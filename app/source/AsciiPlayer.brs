@@ -29,7 +29,7 @@
 ' Tuning knobs.
 function playerConfig() as Object
     return {
-        fadeInMs: 1000      ' fade in from the ground colour when the screensaver starts
+        fadeInMs: 1000      ' fade in from the ground color when the screensaver starts
         statsEverySec: 5    ' print timing stats to the debug console (port 8087); 0 = off
         statsAfterSec: 2    ' leave startup out of the stats
         stressTiles: 0      ' extra random tile draws per update, to measure headroom (scrambles the picture)

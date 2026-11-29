@@ -1,13 +1,69 @@
 exports[`alpine-dawn > rendered output matches the snapshot 1`] = `
 {
   "frameCount": 3000,
-  "bytes": 434860,
+  "bytes": 329615,
   "hashes": {
     "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
     "atlas_1080.png": "38132d15f810b793",
     "atlas_720.png": "9354202f95b447d0",
-    "frames.bin": "7105a5689dab943d",
-    "meta.json": "669194447803c3eb"
+    "frames.bin": "e1c518e269e5f8b8",
+    "meta.json": "2739bb6e21db97b5"
+  }
+}
+`;
+
+exports[`aurora-fjord > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 900,
+  "bytes": 699259,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "b652518bdd06ceba",
+    "atlas_720.png": "8a483186b083f01d",
+    "frames.bin": "91998d9b071489ca",
+    "meta.json": "43100c93eca2fb94"
+  }
+}
+`;
+
+exports[`deep-reef > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 1800,
+  "bytes": 634929,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "0b74e1a68985d59f",
+    "atlas_720.png": "4f0544f940b18465",
+    "frames.bin": "2ec280b9002725ce",
+    "meta.json": "fa601f2dc36545d9"
+  }
+}
+`;
+
+exports[`desert-night > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 1800,
+  "bytes": 311810,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "df9d6e582c867268",
+    "atlas_720.png": "5bb1f6c9895473ec",
+    "frames.bin": "37adaf5783293c8a",
+    "meta.json": "e4a329124ed07497"
+  }
+}
+`;
+
+exports[`kyoto-dusk > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 900,
+  "bytes": 432001,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "8c72dfb64d45abde",
+    "atlas_720.png": "c1d0a31f6cf948fe",
+    "frames.bin": "39647c5dbcdca1f6",
+    "meta.json": "423f48ba4847251e"
   }
 }
 `;

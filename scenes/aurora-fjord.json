@@ -1,0 +1,19 @@
+{
+  "piece": "aurora-fjord",
+  "module": "scenes/patches/aurora-fjord.js",
+  "fps": 15,
+  "start": 10,
+  "dissolveSeconds": 8,
+  "threshold": 16,
+  "fit": "cover",
+  "snap": true,
+  "focusX": 0.5,
+  "focusY": 0.5,
+  "loopSeconds": 60,
+  "notes": [
+    "Time inputs: aurora curtains are sines (0.55, 0.9, 1.2, 0.3, 0.7 rad/s) plus fbm drifting with t; rays, star twinkle, cabin flicker and the water's ripples and reflection are noise or sines. No transients, no discrete objects.",
+    "Dissolving two different auroras looked speckled (about 8,500 cells blended), so the patch makes the whole scene repeat exactly every 60 s: sines rounded to whole cycles, drifting noise crossfaded (loopNoise). The dissolve now blends 0 cells. LOOP in the patch must equal loopSeconds.",
+    "Very busy: about 680 changed cells/frame at threshold 4, so the loop is 60 s. Sizes (zipped): 811 KB at 4, 557 KB at 12 (looked right on the TV), 465 KB at 16. Threshold 16 to fit the 500 KB per-scene limit (Nov 2026): check on the TV.",
+    "Glow under the curtain tightened in the patch (Nov 2026): on the TV the original's glow, about 12 rows deep, read as a green trail under the rising curtain. Not caused by the threshold; it showed at 0 too."
+  ]
+}

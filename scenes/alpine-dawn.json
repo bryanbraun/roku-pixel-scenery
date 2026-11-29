@@ -5,7 +5,7 @@
   "start": 300,
   "loopSeconds": 200,
   "dissolveSeconds": 8,
-  "threshold": 4,
+  "threshold": 12,
   "shortLoopSeconds": [
     40
   ],
@@ -19,7 +19,7 @@
     "High cloud is large and bright, so dissolving two cloud positions looked awkward. The patch makes the cloud layer repeat every 200 s (240-cell texture at 1.2 cells/s, was 640 at 0.8): loopSeconds must stay 200.",
     "Mist (~436 s, ~230 s), wisps and star twinkle never line up; the dissolve covers them.",
     "Cover crop at 16:9 removes ~8-12 columns per side (dark pine silhouettes): fine centred.",
-    "Threshold 4 (Nov 2026, judged on the TV): at 8 and 12 the moving clouds left streaks of dots that never fully returned to the night sky.",
+    "Threshold 12 (Nov 2026, judged on the TV): 231 KB at 4, 150 KB at 12. Before catch-up, 8 and 12 left streaks behind the clouds; with the 3 s catch-up they fade and it looks right.",
     "Short loop 40 s: the patch makes the lake ripples repeat every 40 s (crossfaded noise) and has the lake reflect a still picture of the sky taken at t=300, so the whole lake repeats. It is about 80% of the motion. 40 must match RIPPLE_LOOP in the patch and stay a multiple of the 8 s pulse."
   ]
 }

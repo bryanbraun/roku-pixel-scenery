@@ -1,4 +1,4 @@
-# Pixel Scenery
+# Roku Pixel Scenery
 
 A Roku screensaver of intricate, living dot-art landscapes. Every scene is a full-screen
 animation rather than a slideshow: mist drifts, water ripples, stars twinkle and light
@@ -6,9 +6,22 @@ shifts across the sky, in a loop with no visible seam. The scenes come from
 [ascii.rest](https://ascii.rest/#scenes) (MIT). The repo is named `roku-dusk` for
 historical reasons.
 
-**Status:** one scene, [Alpine Dawn](https://ascii.rest/alpine-dawn), tested on a Roku TV.
-Next steps are more scenes, then publishing to the Streaming Store (listing draft:
-[store/listing.md](store/listing.md)).
+**Status:** 5 of 15 planned scenes are done, all tested on a Roku TV. Each time the
+screensaver starts, it plays one scene at random. Next steps are porting the other 10,
+then publishing to the Streaming Store (listing draft: [store/listing.md](store/listing.md)).
+
+The 15 scenes (ascii.rest ids):
+
+| Status | Scenes |
+| --- | --- |
+| Done | alpine-dawn, aurora-fjord, deep-reef, desert-night, kyoto-dusk |
+| To port (npm) | lantern-lake, marine-drive, misty-forest, night-coast, ocean-sunset, storm-plains, tokyo-rain, varanasi-ghats |
+| To port (website only, saved in `scenes/patches/`) | cloud-sea, snow-train |
+
+`make pieces` shows the same list. It also marks the portable pieces we skipped:
+earthrise, which was ported and then removed because it didn't match the natural
+scenery of the others, and taj-dawn, where a large building in the foreground takes the
+focus off the scenery.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) explains why it's built this way: scenes are
   rendered offline and replayed with `roScreen`. It also covers the data format and the
@@ -54,13 +67,13 @@ cp .env.example .env
 
 Then edit `.env` and set `ROKU_IP` and `ROKU_PASSWORD` (see developer mode below).
 
-| Command | What it does |
-|---|---|
-| `make build` | Renders any scene whose config, patch or tools changed, then zips `app/` into `out/roku-dusk.zip`. It prints the size against the 4 MB limit. |
-| `make test` | Builds, then checks every scene and the package (see Tests). |
-| `make preview SCENE=<id>` | Checks that the loop wraps exactly, and writes 720p PNGs to `out/preview/`. |
-| `make pieces` | Lists the ascii.rest pieces the pipeline can port, and which are done. |
-| `make try SCENE=<id> THRESHOLD=<n>` | Renders a scene with a different change threshold, without saving it, and sideloads it, to judge on the TV. |
+| Command                             | What it does                                                                                                                                  |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make build`                        | Renders any scene whose config, patch or tools changed, then zips `app/` into `out/roku-dusk.zip`. It prints the size against the 4 MB limit. |
+| `make test`                         | Builds, then checks every scene and the package (see Tests).                                                                                  |
+| `make preview SCENE=<id>`           | Checks that the loop wraps exactly, and writes 720p PNGs to `out/preview/`.                                                                   |
+| `make pieces`                       | Lists the ascii.rest pieces the pipeline can port, and which are done.                                                                        |
+| `make try SCENE=<id> THRESHOLD=<n>` | Renders a scene with a different change threshold, without saving it, and sideloads it, to judge on the TV.                                   |
 
 ## Tests
 
@@ -116,8 +129,15 @@ on the Roku and read the stats line (see Debug).
 make deploy
 ```
 
-This builds `out/roku-dusk.zip` and uploads it to the device's Development Application
-Installer. Only one dev app can be sideloaded at a time, and a new one replaces the old.
+This builds `out/roku-dusk.zip` with every scene and uploads it to the device's
+Development Application Installer. The screensaver picks a scene at random each time it
+starts. To preview one scene, package only that one:
+
+```bash
+make deploy SCENE=kyoto-dusk
+```
+
+ Only one dev app can be sideloaded at a time, and a new one replaces the old.
 To do it by hand, run `make build` and upload the zip at `http://<ROKU_IP>`.
 
 ## 3. Run it

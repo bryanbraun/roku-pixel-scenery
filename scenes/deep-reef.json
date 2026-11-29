@@ -1,0 +1,22 @@
+{
+  "piece": "deep-reef",
+  "module": "scenes/patches/deep-reef.js",
+  "fps": 15,
+  "start": 10,
+  "dissolveSeconds": 8,
+  "threshold": 4,
+  "fit": "cover",
+  "snap": true,
+  "focusX": 0.5,
+  "focusY": 0.5,
+  "loopSeconds": 120,
+  "notes": [
+    "Time inputs: the school follows a Lissajous path (0.11, 0.17 rad/s) with per-fish wobble and a flash; kelp sways (0.55, 0.21); the sun wobbles (0.6, 1.7). Shafts, the surface light and the reef caustics are noise or scrolling textures; bubbles rise and specks drift on their own periods. No transients.",
+    "Frozen-term renders at 120 s (714 KB): fish and kelp were about a quarter each, the rippling surface light a fifth, and shafts, reef caustics, bubbles and specks 20-45 KB each.",
+    "Two loops, and the whole scene repeats exactly (blends 0). The school is on the 120 s loop, its rates rounded to whole cycles (at most 8% off). Everything else repeats every 30 s (REGION in the patch, in shortLoopSeconds): kelp, sun and speck rates rounded (kelp sway 14% faster), shafts and caustics crossfaded over the loop, bubbles rounded to whole rises, and each speck drifts for one loop, fading in and out, then starts again. LOOP must equal loopSeconds.",
+    "714 KB -> 361 KB (the fish loop is 231 KB of it). With REGION 60: 462 KB, rates closer to the original."
+  ],
+  "shortLoopSeconds": [
+    30
+  ]
+}

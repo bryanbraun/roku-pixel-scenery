@@ -51,7 +51,7 @@ for (const id of ids) {
         assert.equal(layout.xs.at(-1), layout.gridW);
         assert.equal(layout.ys.at(-1), layout.gridH);
         if ((cfg.fit ?? "cover") === "cover") {
-          // Snapping may leave thin ground-coloured bars (10 px at 720p); never more than 3%.
+          // Snapping may leave thin ground-colored bars (10 px at 720p); never more than 3%.
           const left = Math.max(0, layout.ox), right = Math.max(0, W - layout.ox - layout.gridW);
           const top = Math.max(0, layout.oy), bottom = Math.max(0, H - layout.oy - layout.gridH);
           assert.ok(left + right <= W * 0.03 && top + bottom <= H * 0.03, `bars: ${left}/${right} px sides, ${top}/${bottom} px top/bottom`);

@@ -9,7 +9,7 @@ adding a scene, see [the porting skill](.claude/skills/port-ascii-scene/SKILL.md
 ## Render offline, replay on the Roku
 
 Each ascii.rest piece is a JavaScript function, `frame(t)`. It returns a 200×100 grid of
-dot glyphs (`" ·•●"`), each with a palette colour. A frame costs about 3 million operations
+dot glyphs (`" ·•●"`), each with a palette color. A frame costs about 3 million operations
 (noise, blending, dithering, palette lookup). BrightScript is interpreted, so running pieces
 live on a Roku isn't realistic.
 
@@ -26,12 +26,12 @@ the order is: apply the changes to the canvas, draw the canvas to the screen, th
 
 Approaches ruled out:
 
-| Approach | Why it was ruled out |
-|---|---|
-| SceneGraph nodes | About 20,000 nodes, one per cell. |
-| Pre-rendered frame images | Far too large. |
+| Approach                      | Why it was ruled out                                             |
+| ----------------------------- | ---------------------------------------------------------------- |
+| SceneGraph nodes              | About 20,000 nodes, one per cell.                                |
+| Pre-rendered frame images     | Far too large.                                                   |
 | `AnimatedImage` (GIF or WebP) | Roku describes it as meant for small, low-frame-rate animations. |
-| Video | Screensavers aren't allowed to play video. |
+| Video                         | Screensavers aren't allowed to play video.                       |
 
 ## Scene data (`app/scenes/<id>/`, generated)
 
@@ -47,10 +47,10 @@ Approaches ruled out:
   - Keeping each kind of byte together lets the zip's deflate compress it well. This
     is 40% smaller than storing a 2-byte cell index per change, and it needs no
     decompressor on the Roku.
-- **`atlas_<h>.png`:** one anti-aliased dot per (glyph, palette colour), drawn on the
-  ground colour, for each screen height. Tile 0 is blank. Tile ids fit in a byte, so a
-  piece can have at most 84 colours.
-- **`meta.json`:** the grid size, fps and ground colour. It also has one **layout** per
+- **`atlas_<h>.png`:** one anti-aliased dot per (glyph, palette color), drawn on the
+  ground color, for each screen height. Tile 0 is blank. Tile ids fit in a byte, so a
+  piece can have at most 84 colors.
+- **`meta.json`:** the grid size, fps and ground color. It also has one **layout** per
   `roScreen` size (1920×1080 and 1280×720), giving:
   - the cell pitch
   - the cell edges in pixels
@@ -70,13 +70,16 @@ Approaches ruled out:
   lookups. The renderer renders every needed time once, then renders for real, so the
   output is a pure function of `t`. It warns if frame 0 re-renders differently.
 - **Change threshold (lossy, per scene):** a cell only updates when its new look
-  differs from what's on screen by more than `threshold`. The look is the dot's colour
+  differs from what's on screen by more than `threshold`. The look is the dot's color
   blended with the ground by the dot's area, and the difference is an RGB distance.
   Small changes accumulate until they cross the threshold, so nothing drifts far. Near
   the end of the loop, the threshold falls to 0 so the wrap restores frame 0 exactly.
-  Most changes in a frame are small colour shifts. The catch is that a cell can stay
-  up to `threshold` away from its true colour for good, which shows as streaks behind
-  moving bright things on a dark, still background.
+  Most changes in a frame are small color shifts. The catch is that a cell can stay
+  up to `threshold` away from its true color for good, which shows as streaks behind
+  moving bright things on a dark, still background. **Catch-up** (always on) bounds
+  that: a cell whose true color has stayed the same for 3 s is corrected anyway, so a
+  streak fades within 3 s. Moving areas keep changing, so they barely pay for it. With
+  it, threshold 12 looked right on the TV in alpine-dawn and aurora-fjord.
 - **Short loops:** `frames.bin` holds one or more **tracks**, each owning a set of cells
   and looping on its own. After rendering the whole clip, the renderer puts each cell
   in the shortest loop it repeats on exactly (`shortLoopSeconds`). The rest stay in the
@@ -87,7 +90,7 @@ Approaches ruled out:
   - Scenes are 2:1, and filling a 16:9 screen crops the sides.
   - A fractional cell pitch (7.2 px) fills the screen exactly but alternates 7 and 8 px
     cells, which shows as a visible grid on a TV. So the pitch is rounded: 7 px at 720p,
-    which leaves 10 px ground-coloured bars top and bottom, and 11 px at 1080p.
+    which leaves 10 px ground-colored bars top and bottom, and 11 px at 1080p.
 - **The player redraws only when a frame changed.** Its clock is time-based: if it falls
   behind, it applies several frames of changes before a single screen update.
 
@@ -109,16 +112,19 @@ These are alpine-dawn's numbers: 15 fps, 3,000 frames, a 200 s loop.
 
 - **Package size (the main constraint):**
   - Roku certification 3.7 requires the package to be **4 MB or less**, and `make test`
-    enforces it.
+    enforces it. It also fails any scene whose `frames.bin` is over 500 KB zipped.
   - Only `app/` is packaged. After the icons and code, that leaves about 3.8 MB, so 15
-    scenes means about 250 KB per scene. `make build` prints each scene's size.
-  - The per-scene levers are the change threshold, short loops, the loop length and
-    fps. The porting skill's "Compression options" section compares them.
+    scenes means about 250 KB per scene on average. `make build` prints each scene's
+    size. 250 KB is the goal for every scene; busy scenes may go up to the 500 KB limit.
+  - The per-scene levers are the change threshold, short loops, the
+    loop length and fps. The porting skill's "Compression options" section compares them.
     Choosing between them is a judgement made on the TV.
   - Downloading scene data at runtime is the fallback if 15 scenes don't fit. It needs
     hosting and network access, and it adds latency.
-- **Choosing a scene:** `main.brs` plays one hard-coded scene. A collection needs a rule:
-  random per start, rotating, or a choice in `RunScreenSaverSettings()`.
+- **Choosing a scene:** `main.brs` plays a random scene from `pkg:/scenes/` each time
+  the screensaver starts, so a scene is added just by packaging it. `make deploy
+  SCENE=<id>` packages one scene, to preview it. A choice in `RunScreenSaverSettings()`
+  could come later.
 - **Pieces the pipeline can't port yet:**
   - Pieces that draw letters or lines need a font-rendered atlas.
   - `cell: 2` pieces need a different layout.
