@@ -1,0 +1,17 @@
+{
+  "piece": "misty-forest",
+  "fps": 15,
+  "start": 10,
+  "loopSeconds": 120,
+  "dissolveSeconds": 8,
+  "threshold": 12,
+  "fit": "cover",
+  "snap": true,
+  "focusX": 0.5,
+  "focusY": 0.5,
+  "notes": [
+    "Time inputs: fog banks drifting at 0.4 to 4 cells/s, a cloud drifting at 0.6, light beams swaying and a second pattern drifting across them, a 0.7 rad/s pulse, 110 dust motes drifting and bobbing.",
+    "Small (about 1 KB/s), so no patch: a 120 s loop with an 8 s dissolve. The dissolve blends about 4,000 cells, mostly soft fog, like alpine-dawn's mist. Check on the TV that the dissolve doesn't show.",
+    "Size: 114 KB at threshold 12."
+  ]
+}

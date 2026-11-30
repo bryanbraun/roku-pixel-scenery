@@ -1,0 +1,19 @@
+{
+  "piece": "lantern-lake",
+  "fps": 15,
+  "start": 10,
+  "loopSeconds": 60,
+  "dissolveSeconds": 8,
+  "threshold": 16,
+  "fit": "cover",
+  "snap": true,
+  "focusX": 0.5,
+  "focusY": 0.5,
+  "notes": [
+    "Time inputs: 240 lanterns rising from the far shore (lives 11 to 98 s), 11 close lanterns rising past us, the boat's 20 s lantern-release cycle, flicker and twinkle (sines), the lake (noise; it mirrors the sky and the lanterns).",
+    "Unpatched at 120 s: 738 KB.",
+    "The patch makes the scene repeat exactly every 60 s (three boat cycles). Shore lanterns keep their speed and their lives are rounded to fit (some burn out a little higher or lower). The lake mirrors the lanterns, so it can't have a shorter loop.",
+    "Sizes: 346 KB at 12, 307 KB at 16 (kept)."
+  ],
+  "module": "scenes/patches/lantern-lake.js"
+}

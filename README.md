@@ -6,17 +6,18 @@ shifts across the sky, in a loop with no visible seam. The scenes come from
 [ascii.rest](https://ascii.rest/#scenes) (MIT). The repo is named `roku-dusk` for
 historical reasons.
 
-**Status:** 5 of 15 planned scenes are done, all tested on a Roku TV. Each time the
-screensaver starts, it plays one scene at random. Next steps are porting the other 10,
-then publishing to the Streaming Store (listing draft: [store/listing.md](store/listing.md)).
+**Status:** all 15 planned scenes are ported, and the package is just under the 4 MB
+limit. Each time the screensaver starts, it plays one scene at random. The first five
+have been tested on a Roku TV; the other ten still need checking there. Next is
+publishing to the Streaming Store (listing draft: [store/listing.md](store/listing.md)).
 
 The 15 scenes (ascii.rest ids):
 
 | Status | Scenes |
 | --- | --- |
-| Done | alpine-dawn, aurora-fjord, deep-reef, desert-night, kyoto-dusk |
-| To port (npm) | lantern-lake, marine-drive, misty-forest, night-coast, ocean-sunset, storm-plains, tokyo-rain, varanasi-ghats |
-| To port (website only, saved in `scenes/patches/`) | cloud-sea, snow-train |
+| Tested on the TV | alpine-dawn, aurora-fjord, deep-reef, desert-night, kyoto-dusk |
+| Ported, not yet checked on the TV (npm) | lantern-lake, marine-drive, misty-forest, night-coast, ocean-sunset, storm-plains, tokyo-rain, varanasi-ghats |
+| Ported, not yet checked on the TV (website only, saved in `scenes/patches/`) | cloud-sea, snow-train |
 
 `make pieces` shows the same list. It also marks the portable pieces we skipped:
 earthrise, which was ported and then removed because it didn't match the natural
@@ -69,7 +70,7 @@ Then edit `.env` and set `ROKU_IP` and `ROKU_PASSWORD` (see developer mode below
 
 | Command                             | What it does                                                                                                                                  |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make build`                        | Renders any scene whose config, patch or tools changed, then zips `app/` into `out/roku-dusk.zip`. It prints the size against the 4 MB limit. |
+| `make build`                        | Renders any scene whose config, patch, tools or `THRESHOLD` changed, then zips `app/` into `out/roku-dusk.zip`. It prints the size against the 4 MB limit. |
 | `make test`                         | Builds, then checks every scene and the package (see Tests).                                                                                  |
 | `make preview SCENE=<id>`           | Checks that the loop wraps exactly, and writes 720p PNGs to `out/preview/`.                                                                   |
 | `make pieces`                       | Lists the ascii.rest pieces the pipeline can port, and which are done.                                                                        |

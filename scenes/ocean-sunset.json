@@ -1,0 +1,22 @@
+{
+  "piece": "ocean-sunset",
+  "fps": 15,
+  "start": 10,
+  "loopSeconds": 72,
+  "dissolveSeconds": 8,
+  "threshold": 16,
+  "fit": "cover",
+  "snap": true,
+  "focusX": 0.5,
+  "focusY": 0.5,
+  "notes": [
+    "Time inputs: a cloud deck and low bars drifting (0.9 and 1.7 cells/s); star twinkle; the swell (0.8 rad/s) and four chop waves; ripples, glitter, the sun's column, surf and wavering reflections (noise and sines). The sea mirrors the sky.",
+    "Unpatched at 120 s: 560 KB.",
+    "The patch makes the scene repeat exactly every 72 s and the sea every 24 s. The sea mirrors a still picture of the sky (as alpine-dawn's lake does), so the drifting clouds don't tie it to the long loop. Cloud density is crossfaded.",
+    "Sizes: 175 KB at 12, 159 KB at 16 (kept)."
+  ],
+  "module": "scenes/patches/ocean-sunset.js",
+  "shortLoopSeconds": [
+    24
+  ]
+}

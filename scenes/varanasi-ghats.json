@@ -1,0 +1,22 @@
+{
+  "piece": "varanasi-ghats",
+  "fps": 15,
+  "start": 10,
+  "loopSeconds": 60,
+  "dissolveSeconds": 8,
+  "threshold": 16,
+  "fit": "cover",
+  "snap": true,
+  "focusX": 0.5,
+  "focusY": 0.5,
+  "notes": [
+    "Time inputs: aarti lamps circling and flickering; step lamps; floating diyas drifting downstream (wrapping at 260 cells, 226 to 1040 s); a boat creeping upstream at 0.1 cells/s; high cloud streaks drifting at 0.9 cells/s; star twinkle; the river (noise).",
+    "Frozen-term renders: the river about 40% of the data, the lamps about 30%. Unpatched at 120 s: 1143 KB.",
+    "The patch makes the scene repeat exactly every 60 s and the river, lamps and diyas every 20 s. Each diya drifts for 20 s, fading in and out. The boat drifts 6 cells and back over the loop instead of creeping on.",
+    "Sizes: 314 KB at 12, 269 KB at 16 (kept)."
+  ],
+  "module": "scenes/patches/varanasi-ghats.js",
+  "shortLoopSeconds": [
+    20
+  ]
+}

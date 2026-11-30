@@ -38,7 +38,8 @@
 // area). Small changes accumulate until they cross it. Over the last
 // `settleSeconds` (default: the dissolve) it falls to 0, so the backlog drains
 // inside the dissolve and the wrap lands exactly on frame 0. THRESHOLD=<n> in the
-// environment overrides the config, for trying values (`make try`).
+// environment overrides the config, for trying values (`make try`, or
+// THRESHOLD=<n> with `make build` or `make deploy`).
 // Catch-up (always on, CATCH_UP_SECONDS): a cell whose piece color has stayed the
 // same for 3 s is updated even if it is within the threshold. Without it, a cell
 // can stay up to `threshold` away from a still background for good, which shows as

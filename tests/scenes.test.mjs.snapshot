@@ -26,16 +26,30 @@ exports[`aurora-fjord > rendered output matches the snapshot 1`] = `
 }
 `;
 
+exports[`cloud-sea > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 450,
+  "bytes": 484440,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "636e1c117792107c",
+    "atlas_720.png": "42d88d2731528a52",
+    "frames.bin": "7b89cb311a5a88de",
+    "meta.json": "505dfeb493b05c2c"
+  }
+}
+`;
+
 exports[`deep-reef > rendered output matches the snapshot 1`] = `
 {
   "frameCount": 1800,
-  "bytes": 634929,
+  "bytes": 560537,
   "hashes": {
     "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
     "atlas_1080.png": "0b74e1a68985d59f",
     "atlas_720.png": "4f0544f940b18465",
-    "frames.bin": "2ec280b9002725ce",
-    "meta.json": "fa601f2dc36545d9"
+    "frames.bin": "593a59344226b147",
+    "meta.json": "113468e11ceb2c60"
   }
 }
 `;
@@ -43,13 +57,13 @@ exports[`deep-reef > rendered output matches the snapshot 1`] = `
 exports[`desert-night > rendered output matches the snapshot 1`] = `
 {
   "frameCount": 1800,
-  "bytes": 311810,
+  "bytes": 234605,
   "hashes": {
     "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
     "atlas_1080.png": "df9d6e582c867268",
     "atlas_720.png": "5bb1f6c9895473ec",
-    "frames.bin": "37adaf5783293c8a",
-    "meta.json": "e4a329124ed07497"
+    "frames.bin": "0c15a7ad7418083c",
+    "meta.json": "c01f990e90686eac"
   }
 }
 `;
@@ -57,13 +71,139 @@ exports[`desert-night > rendered output matches the snapshot 1`] = `
 exports[`kyoto-dusk > rendered output matches the snapshot 1`] = `
 {
   "frameCount": 900,
-  "bytes": 432001,
+  "bytes": 322604,
   "hashes": {
     "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
     "atlas_1080.png": "8c72dfb64d45abde",
     "atlas_720.png": "c1d0a31f6cf948fe",
-    "frames.bin": "39647c5dbcdca1f6",
-    "meta.json": "423f48ba4847251e"
+    "frames.bin": "3e9a497d4a936da7",
+    "meta.json": "81e53cc28e7d6407"
+  }
+}
+`;
+
+exports[`lantern-lake > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 900,
+  "bytes": 438395,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "fd4b3b9fdbdb9481",
+    "atlas_720.png": "b9f566f8ef7a359b",
+    "frames.bin": "826bacf1fbc231de",
+    "meta.json": "caa262aeeac98c34"
+  }
+}
+`;
+
+exports[`marine-drive > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 900,
+  "bytes": 317942,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "8ba7d2cfb6ed7278",
+    "atlas_720.png": "368e0295d566cd50",
+    "frames.bin": "b3d9a49f7e7f916d",
+    "meta.json": "964dfa09a384868d"
+  }
+}
+`;
+
+exports[`misty-forest > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 1800,
+  "bytes": 253286,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "6d5a92a64fbfc3bc",
+    "atlas_720.png": "89554d76c175e05a",
+    "frames.bin": "1b08804027696d3a",
+    "meta.json": "34f6fea7b68aa432"
+  }
+}
+`;
+
+exports[`night-coast > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 720,
+  "bytes": 242976,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "2a682d73d708ec7c",
+    "atlas_720.png": "200131ae0ce2b869",
+    "frames.bin": "fd8667dd97efc359",
+    "meta.json": "3237515323840d11"
+  }
+}
+`;
+
+exports[`ocean-sunset > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 1080,
+  "bytes": 294513,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "8df1cc844684efb6",
+    "atlas_720.png": "3ab039d172d47fa1",
+    "frames.bin": "f974a8a05133a291",
+    "meta.json": "11e926e81494eb65"
+  }
+}
+`;
+
+exports[`snow-train > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 900,
+  "bytes": 834886,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "58aee0ea50531339",
+    "atlas_720.png": "69e10237e0e1e1dd",
+    "frames.bin": "0ac605446b64d360",
+    "meta.json": "2d5a79ab65e11451"
+  }
+}
+`;
+
+exports[`storm-plains > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 450,
+  "bytes": 467005,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "90bbbf3577cc1aa8",
+    "atlas_720.png": "0e7aa33ab59f15c6",
+    "frames.bin": "d76b07af977bf074",
+    "meta.json": "ea7c78f45990d1ef"
+  }
+}
+`;
+
+exports[`tokyo-rain > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 360,
+  "bytes": 549929,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "2bac4aa37c848935",
+    "atlas_720.png": "28702cf6ab4e4714",
+    "frames.bin": "0d240661d5280f02",
+    "meta.json": "e4e3cfd6533eacd0"
+  }
+}
+`;
+
+exports[`varanasi-ghats > rendered output matches the snapshot 1`] = `
+{
+  "frameCount": 900,
+  "bytes": 466530,
+  "hashes": {
+    "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
+    "atlas_1080.png": "7a7a883f859599f3",
+    "atlas_720.png": "beaed1743383492a",
+    "frames.bin": "87c87e45d9bc396d",
+    "meta.json": "6336d30158120936"
   }
 }
 `;

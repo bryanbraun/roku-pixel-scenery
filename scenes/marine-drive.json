@@ -1,0 +1,23 @@
+{
+  "piece": "marine-drive",
+  "fps": 15,
+  "start": 10,
+  "loopSeconds": 60,
+  "dissolveSeconds": 8,
+  "threshold": 16,
+  "fit": "cover",
+  "snap": true,
+  "focusX": 1,
+  "focusY": 0.5,
+  "notes": [
+    "Time inputs: cloud drifting at 1.3 cells/s; cars on the drive wrapping per car; a failing street lamp (sputter and stutter); star twinkle; the bay (noise); TVs, rooms switching off and on, aviation beacons.",
+    "Unpatched at 120 s: 593 KB.",
+    "The patch makes the scene repeat exactly every 60 s and the bay, the lamp, the TVs, beacons and stars every 20 s. Each car wraps after a whole number of trips per loop. Cloud density is crossfaded.",
+    "Sizes: 189 KB at 12, 174 KB at 16 (kept).",
+    "focusX 1 (Nov 2026, the user's choice): the crop keeps the right edge, so the whole moon shows. It costs about 13 cells of the bay on the left at 1080p (8 at 720p)."
+  ],
+  "module": "scenes/patches/marine-drive.js",
+  "shortLoopSeconds": [
+    20
+  ]
+}

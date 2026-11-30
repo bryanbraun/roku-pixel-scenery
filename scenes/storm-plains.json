@@ -1,0 +1,19 @@
+{
+  "piece": "storm-plains",
+  "fps": 15,
+  "start": 10,
+  "loopSeconds": 30,
+  "dissolveSeconds": 8,
+  "threshold": 16,
+  "fit": "cover",
+  "snap": true,
+  "focusX": 0.5,
+  "focusY": 0.5,
+  "notes": [
+    "Time inputs: big lightning flashes every 3.1 s (some skipped) using four bolt shapes, flicker inside the storm every 1.6 s, cloud streaks and rain shafts drifting, rain streaks falling, gusts rolling across the field, wheat swaying, windows, a windpump.",
+    "Lightning is about 70% of the data: each flash relights most of the screen (up to 7,000 cells in a frame). Unpatched at 120 s: 729 KB.",
+    "The patch makes the scene repeat exactly every 30 s: 10 flash periods of 3 s and 19 flickers. The original only has four bolt shapes, so a 30 s repeat changes little, but it is shorter than the usual 60 s: check on the TV.",
+    "Sizes: 230 KB at 12, 208 KB at 16 (kept)."
+  ],
+  "module": "scenes/patches/storm-plains.js"
+}

@@ -1,0 +1,22 @@
+{
+  "piece": "night-coast",
+  "fps": 15,
+  "start": 14,
+  "loopSeconds": 48,
+  "dissolveSeconds": 8,
+  "threshold": 16,
+  "fit": "cover",
+  "snap": true,
+  "focusX": 0.5,
+  "focusY": 0.5,
+  "notes": [
+    "Time inputs: the lighthouse beam turns every 8 s; cloud drifts at 1.4 cells/s (wraps every 457 s); star twinkle; the sea and surf (noise); a blinking light and lit windows (sines).",
+    "Unpatched at 120 s: 527 KB.",
+    "The patch makes the scene repeat exactly every 48 s (six turns of the beam), with the sea on a 16 s loop. The cloud density is crossfaded, so the clouds slowly reshape as they drift.",
+    "Start 14 (was 10) so the wrap lands between beam sweeps; at 10 the seam was just over the test's limit. Sizes: 159 KB at 12, about 137 KB at 16 (kept)."
+  ],
+  "module": "scenes/patches/night-coast.js",
+  "shortLoopSeconds": [
+    16
+  ]
+}

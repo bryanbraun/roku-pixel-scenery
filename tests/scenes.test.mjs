@@ -68,7 +68,7 @@ for (const id of ids) {
     // Catches unintended changes to the rendered output (for example from a
     // refactor of the renderer). After an intended change, run `make test-update`.
     test("rendered output matches the snapshot", (t) => {
-      const files = readdirSync(sceneDir(id)).sort();
+      const files = readdirSync(sceneDir(id)).filter((f) => !f.startsWith(".")).sort(); // dotfiles aren't packaged
       const hashes = Object.fromEntries(
         files.map((f) => [f, createHash("sha256").update(readFileSync(join(sceneDir(id), f))).digest("hex").slice(0, 16)]),
       );

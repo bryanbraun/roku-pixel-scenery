@@ -221,7 +221,9 @@ of the patch listing every change. Keep patches minimal. Common fixes:
   renders with that value without saving it, and sideloads. Ask the user to watch the
   busiest moving parts (water, mist, twinkle) and anything bright moving over a dark
   sky. Save the chosen value in the config, then run `make scene SCENE=<id>` and
-  `make test-update`. `make test` fails while a `make try` render is in place.
+  `make test-update`. `make test` re-renders it with the config value. `THRESHOLD=<n>`
+  also works with `make build` and `make deploy`: a scene is re-rendered whenever the
+  threshold differs from its last render.
 - Ask the user for the console `roku-dusk stats:` lines. Check that "updates"
   equals "frames", "frames" matches "expected", and apply + present stays well under the
   budget. Watch at least one loop (`loops` counts them) to judge the seam by eye.
@@ -232,15 +234,26 @@ In `store/listing.md`, add the scene to the scene list in the online description
 
 Then make the scene's store screenshot:
 
-1. Pick three or four candidate frames that show the scene at its best (for example the
-   Earth near its highest, or the aurora at its brightest). Avoid frames inside the last
-   `dissolveSeconds`, which show the blend.
+1. Pick two or three candidate frames that show the scene at its best (for example the
+   the aurora at its brightest). Avoid frames inside the last `dissolveSeconds`, which
+   could show a blend.
+   - Look at the whole scene too, not just the TV's crop. If the sides hold something
+     worth seeing (trees or kelp framing the scene, a moon near the edge), use the
+     options in step 2.
+   - For brief events, such as a meteor that lasts under 1 s, work out when they
+     happen. Clip frame `i` shows the piece at `t = start + dissolveSeconds + i/fps`,
+     not `start + i/fps`. Random frames will almost always miss them.
 2. Render them at the store size, 1920×1080:
    `node tools/preview-scene.mjs <id> --screen 1080 <frame> <frame> ...`. They're written
    to `out/preview/<id>-1080p-<frame>.png`.
-3. Ask the user to choose one. Copy it to `store/` with the same name, and remove that
-   scene's older screenshot from `store/`.
-4. Record the chosen frame in the "Frames that look good" line of `store/listing.md`.
+   - `--fit contain` shows the whole scene, scaled down, with bars at the top and bottom.
+     `--crop <px>` scales it back up so that many px go off each side (smaller bars), and
+     `--focus-y 0` puts the bars all at the bottom. Bars at the top looked bad in
+     alpine-dawn, and in deep-reef the user preferred no bars at all.
+   - `--focus-x <0-1>` (or `--focus-y`) moves the crop.
+3. Copy them to `store/` with the same name. If you used an option or a worked-out
+   frame, add the scene to the table in `store/listing.md`.
+4. Remind the user to review them and delete any that don't need to be kept.
 
 Re-render the screenshot whenever the scene's look changes (a patch, a new `start` or
 loop length, a threshold), since the same frame number then shows something different.
@@ -377,6 +390,45 @@ that apply beyond one scene.
   frozen-term renders before choosing what to cut (see "Compression options").
 - **A `// comment` added in the middle of an expression** comments out the rest of
   the line. Put patch comments at the end of a statement, or in the header.
+
+**Making whole scenes repeat (ten scenes, Nov 2026)**
+
+- **Start from the loop helpers.** Every patch from this round begins with the same
+  three: `wrap` (t mod P, rounded), `Qp` (a rate rounded to whole cycles per P) and
+  `xfade` (a drifting value crossfaded over P, keeping its contrast). Copy them from
+  any patch, such as `scenes/patches/night-coast.js`, and wrap `t` once at the top of
+  the frame.
+- **Crossfade before any threshold.** Clouds are usually stored as `smooth(density)`.
+  Crossfading that shows two faded copies, so store the raw density (and any lighting
+  difference) and crossfade those, then apply `smooth`. Do the same with heights
+  built from noise: cloud-sea's billows stayed heaped only once the noise was
+  crossfaded before the `pow`/`smooth` that heaps it.
+- **Wrapping objects (raindrops, flakes, cars, birds):** keep each one's speed and
+  wrap it after a whole number of trips per loop (`span = v * S / floor(v * S / span)`).
+  That only lengthens its time out of sight, so make more of them until as many are
+  on screen as before.
+- **Objects too slow to cross in time** (far snowflakes, floating diyas): let each one
+  travel for one loop, fading in and out over 3 s, then start again where it began.
+- **Layers that overlap must share the shortest loop.** snow-train's three snow layers
+  on loops of 20, 40 and 120 s kept almost every cell on the 120 s loop. A cell only
+  goes in a short loop if everything drawn in it repeats.
+- **A sea that mirrors a moving sky** can mirror a still picture of it instead, taken
+  by rendering one frame while the piece is set up (ocean-sunset).
+- **Random stutters** (`hash(floor(t * 15))`) repeat only if they count time within
+  their own cycle, not from the start.
+- **Some pieces already repeat.** tokyo-rain's walker and traffic light cycle every
+  24 s, and night-coast's beam every 8 s: a whole loop of that length changes nothing
+  a viewer would notice.
+- **What stays expensive:** lightning (each flash relights most of the screen),
+  falling snow and rain, and a whole sea of drifting cloud. A higher threshold barely
+  helps these (3-8% at 16), so the loop length is what sets their size. Threshold 16
+  helped most where light changes gradually: lantern glow, rivers and reflections
+  (11-15%).
+- **Two quick checks while patching:**
+  - Render with one term's `t` frozen to see what each term costs (see "Compression
+    options").
+  - Compare each frame with the frame S seconds later, counting the cells that differ
+    by row band. That shows which layer keeps cells out of a short loop.
 
 **The Roku player**
 

@@ -26,14 +26,7 @@ Theme (Roku uses this for screensavers, wallpapers and system sounds).
 >
 > Each scene plays as a long loop that blends back into its beginning without a visible seam, so it can run for hours without a jump or a cut. It fills your screen, and it's drawn crisply at both HD and Full HD resolutions.
 >
-> Scenes:
-> - Alpine Dawn: first light over a mountain lake, with drifting mist and high cloud.
-> - Aurora Fjord: curtains of northern lights rippling over a still fjord and a lit cabin.
-> - Deep Reef: shafts of sunlight, swaying kelp and a turning school of fish over a reef.
-> - Desert Night: the Milky Way over a lone acacia on moonless dunes, with falling meteors.
-> - Kyoto Dusk: a pagoda at dusk, a cherry tree in bloom and a glowing stone lantern.
->
-> Each time the screensaver starts, it picks one of the scenes at random.
+> 15 scenes: Alpine Dawn, Aurora Fjord, Cloud Sea, Deep Reef, Desert Night, Kyoto Dusk, Lantern Lake, Marine Drive, Misty Forest, Night Coast, Ocean Sunset, Snow Train, Storm Plains, Tokyo Rain and Varanasi Ghats. Each time the screensaver starts, it picks one at random.
 >
 > The scenes are adapted from ascii.rest, a collection of generative dot-art animations by bas3line, used under the MIT License.
 
@@ -45,14 +38,20 @@ Theme (Roku uses this for screensavers, wallpapers and system sounds).
 | Screenshots | Up to 6, 1920×1080 JPEG or PNG | `node tools/preview-scene.mjs <id> --screen 1080 <frame> ...` writes them to `out/preview/` |
 
 The preview tool draws frames exactly as the player does, so its 1080p output works as
-store screenshots. Use one screenshot per scene (up to 6). Frames that look good:
-alpine-dawn 0 or 1500, aurora-fjord 180, deep-reef 900, desert-night 900,
-kyoto-dusk 900.
+store screenshots. The store takes up to 6. `store/` holds the chosen screenshot for each
+of the 15 scenes (`<id>-1080p-<frame>.png`, Nov 2026), to pick the 6 from. Re-render a
+scene's screenshot when its look changes. Most are a frame picked by eye, framed as on
+the TV. These needed more:
+
+| Scene        | Frame | Options                               | Why                                                                     |
+| ------------ | ----- | ------------------------------------- | ----------------------------------------------------------------------- |
+| alpine-dawn  | 1500  | `--fit contain --crop 50 --focus-y 0` | Shows the trees the TV crops at the sides, with one 70 px bar at the bottom |
+| deep-reef    | 1428  | `--fit contain --crop 120`            | Shows more of the kelp the TV crops at the sides, with no bars          |
+| desert-night | 1361  |                                       | Catches a meteor over dark sky (they last under 1 s)                    |
 
 ## Still needed before publishing
 
-- More scenes. A collection needs a way to choose between them, and each scene has to
-  fit its share of the 4 MB package limit (see ARCHITECTURE.md).
+- Checking the 10 newest scenes on the TV, and choosing the screenshots.
 - Testing on a low-end Roku device, not just a Roku TV.
 - Publishing the repo at `bryanbraun/roku-pixel-scenery`, so the privacy policy
   ([PRIVACY.md](../PRIVACY.md)) and terms ([TERMS.md](../TERMS.md)) have live URLs:

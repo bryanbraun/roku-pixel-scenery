@@ -4,7 +4,7 @@
   "fps": 15,
   "start": 10,
   "dissolveSeconds": 8,
-  "threshold": 4,
+  "threshold": 12,
   "fit": "cover",
   "snap": true,
   "focusX": 0.5,
@@ -14,6 +14,7 @@
     "Time inputs: the lantern flickers (sines at 7.3 and 3.1 rad/s plus noise) and lights a wide area; the pond ripples (sines and drifting noise); petals drift, sway and tumble, wrapping around the screen; a cloud band scrolls at 0.8 cells/s; stars twinkle; petals float across the pond. No transients.",
     "Frozen-term renders at 120 s (553 KB): the flicker was about half the data (281 KB without it), petals and pond about a fifth each, the clouds only 4%.",
     "The patch makes the whole scene repeat exactly every 60 s (blends 0): rates rounded to whole cycles, drifting noise crossfaded, each petal wrapping after one LOOP of travel (90 petals instead of 50, so as many are on screen), still clouds, and floating petals that sway in place. LOOP in the patch must equal loopSeconds.",
-    "553 KB -> 263 KB."
+    "553 KB -> 263 KB.",
+    "Threshold 4 -> 12 (Nov 2026) to fit 15 scenes in 4 MB, as the user allowed for the original scenes at threshold 4. Catch-up keeps streaks from lasting. Check on the TV."
   ]
 }

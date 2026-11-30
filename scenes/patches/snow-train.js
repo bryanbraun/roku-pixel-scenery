@@ -1,6 +1,34 @@
 // ascii.rest piece "snow-train" (MIT, bas3line), from https://ascii.rest/pieces/snow-train.js on 2026-11-29.
-// It isn't in the npm package (ascii.rest 0.4.0), so the repo keeps a copy. Not yet
-// ported: unchanged from the website so far. List any patch changes here.
+// It isn't in the npm package (ascii.rest 0.4.0), so the repo keeps a copy.
+// roku-dusk patch: the whole scene repeats exactly every LOOP = 60 s (must equal
+// loopSeconds), and the snow, twinkle and glitter every SNOW = 30 s (must be in
+// shortLoopSeconds):
+//   1. The train crosses once per LOOP: SPEED 7 -> 6.35 cells a second (9% slower).
+//   2. The snow: each flake keeps its speed. A flake fast enough to fall the full height
+//      in SNOW wraps after a whole number of falls per SNOW (spending longer off
+//      screen). A slower one (all the far flakes, a few middle ones) falls for SNOW
+//      seconds along part of the height, fading in and out over 3 s, then starts
+//      again where it began. More flakes are made so as many are on screen. Each flake
+//      drifts sideways along the same slanted path every time (it used to keep
+//      drifting across), and its sway is rounded to whole cycles per SNOW.
+//   3. The star twinkle, the ice's glitter and the village windows repeat every SNOW
+//      (rates rounded, Qp), and the thin cloud is crossfaded over SNOW. The train's
+//      window glow and the smoke are rounded or crossfaded over LOOP.
+// Everything else is unchanged.
+// --- roku-dusk loop helpers (patched in) ---
+// wrap: t mod P, rounded to a microsecond so t and t + P give exactly the same value.
+const wrap = (t, P) => Math.round((((t % P) + P) % P) * 1e6) / 1e6;
+// Qp: a rate (radians a second) rounded to a whole number of cycles per P seconds.
+const Qp = (w, P) => (Math.max(1, Math.round((w * P) / (2 * Math.PI))) * 2 * Math.PI) / P;
+// xfade: a value that drifts with time, crossfaded between tau and tau - P (tau in
+// [0, P)) so it repeats every P, and rescaled about its mean to keep its contrast.
+function xfade(at, tau, P, mean = 0.5) {
+    const a = tau / P;
+    const v = (1 - a) * (at(tau) - mean) + a * (at(tau - P) - mean);
+    return mean + v / Math.sqrt((1 - a) * (1 - a) + a * a);
+}
+// --- end of loop helpers ---
+const LOOP = 60, SNOW = 30;
 export const meta = {
     name: "snow train",
     category: "scenes",
@@ -24,7 +52,7 @@ const MOON = [152, 15];
 const MOON_R = 7;
 const ROOF = 42; // the train's roof row; the parapet hides it below row 48
 const LAMP_Y = 47;
-const SPEED = 7; // cells a second
+const SPEED = (185 + 156 + 40) / 60; // patched: was 7 cells a second; one crossing per LOOP
 const LEN = 156; // engine and five coaches, nose to tail
 const MOUTH = 185; // the train is inside the hill past this column
 const PERIOD = MOUTH + LEN + 40; // one crossing and a pause on the empty bridge
@@ -390,10 +418,25 @@ export default function snowTrain() {
         { n: 420, fall: 2.4, sway: 0.7, big: false, v: 0.24, front: false },
         { n: 200, fall: 5, sway: 1.3, big: false, v: 0.55, front: true },
         { n: 60, fall: 9.5, sway: 2.4, big: true, v: 0.95, front: true },
-    ].map((L, li) => ({
-        ...L,
-        seeds: Array.from({ length: L.n }, (_, i) => [hash(i, li * 31 + 1) * W, hash(i, li * 31 + 2) * (H + 6), hash(i, li * 31 + 3) * 6.28, 0.6 + hash(i, li * 31 + 4) * 0.8]),
-    }));
+    ].map((L, li) => {
+        // patched: each flake repeats every SNOW (see the header)
+        const S = SNOW, seeds = [];
+        for (let i = 0, seen = 0; seen < L.n; i++) {
+            const sp = 0.6 + hash(i, li * 31 + 4) * 0.8, v = L.fall * sp;
+            const n = Math.floor((v * S) / (H + 6));
+            if (n >= 1) {
+                const span = (v * S) / n;
+                seen += (H + 6) / span;
+                seeds.push([hash(i, li * 31 + 1) * W, hash(i, li * 31 + 2) * span, hash(i, li * 31 + 3) * 6.28, sp, span, Qp(0.9 * sp, S), 0]);
+            } else {
+                // falls v * S rows, from a start that keeps the trip on screen
+                const y0 = -3 + hash(i, li * 31 + 2) * (H + 6 - v * S);
+                seen += ((v * S) / (H + 6)) * ((S - 3) / S);
+                seeds.push([hash(i, li * 31 + 1) * W, y0, hash(i, li * 31 + 3) * 6.28, sp, 0, Qp(0.9 * sp, S), hash(i, li * 31 + 5) * S]);
+            }
+        }
+        return { ...L, S, seeds };
+    });
     const back = new Float32Array(N);
     const front = new Float32Array(N);
     const put = (buf, x, r, v) => {
@@ -413,20 +456,35 @@ export default function snowTrain() {
         return u >= 28 && c >= 2 && c < 22 ? 1 : 0;
     };
     return (t, { color } = {}) => {
+        t = wrap(t, LOOP); // patched
+        const tS = wrap(t, SNOW); // patched (the SNOW loop)
         const F = MOUTH - ((SPEED * t + 135) % PERIOD); // the nose's column
         const drift = t * 1.1;
         back.fill(0);
         front.fill(0);
         for (const L of LAYERS) {
             const buf = L.front ? front : back;
-            for (const [x0, y0, ph, sp] of L.seeds) {
-                const y = ((y0 + L.fall * sp * t) % (H + 6)) - 3;
-                const x = x0 - 0.4 * L.fall * sp * t + L.sway * Math.sin(t * 0.9 * sp + ph);
+            const tl = wrap(t, L.S); // patched
+            for (const [x0, y0, ph, sp, span, sw, age0] of L.seeds) { // patched: see the header
+                let p, y, fade = 1;
+                if (span > 0) {
+                    p = (y0 + L.fall * sp * tl) % span;
+                    y = p - 3;
+                } else {
+                    const age = (tl + age0) % L.S;
+                    p = L.fall * sp * age;
+                    y = y0 + p;
+                    fade = smooth(0, 3, age) * smooth(L.S, L.S - 3, age);
+                    if (fade <= 0)
+                        continue;
+                }
+                const x = x0 - 0.4 * p + L.sway * Math.sin(tl * sw + ph);
                 const xi = Math.round(x), ri = Math.round(y);
-                put(buf, xi, ri, L.v);
+                const lv = L.v * fade; // patched: fade
+                put(buf, xi, ri, lv);
                 if (L.big) {
-                    put(buf, xi - 1, ri, L.v * 0.45), put(buf, xi + 1, ri, L.v * 0.45);
-                    put(buf, xi, ri - 1, L.v * 0.45), put(buf, xi, ri + 1, L.v * 0.45);
+                    put(buf, xi - 1, ri, lv * 0.45), put(buf, xi + 1, ri, lv * 0.45);
+                    put(buf, xi, ri - 1, lv * 0.45), put(buf, xi, ri + 1, lv * 0.45);
                 }
             }
         }
@@ -441,9 +499,13 @@ export default function snowTrain() {
                     const dm = Math.sqrt(dmx * dmx + dmy * dmy);
                     let c = 0;
                     if (r < CH) {
-                        const sx = x + drift, ix = Math.floor(sx), fx = sx - ix;
-                        const i0 = r * CW + (ix % CW), i1 = r * CW + ((ix + 1) % CW);
-                        c = cloud[i0] + (cloud[i1] - cloud[i0]) * fx;
+                        const at = (T) => { // patched: crossfaded over SNOW (a plain mix: thin wisps)
+                            const sx = x + T * 1.1 + 600, ix = Math.floor(sx), fx = sx - ix;
+                            const i0 = r * CW + (ix % CW), i1 = r * CW + ((ix + 1) % CW);
+                            return cloud[i0] + (cloud[i1] - cloud[i0]) * fx;
+                        };
+                        const a = tS / SNOW;
+                        c = (1 - a) * at(tS) + a * at(tS - SNOW);
                     }
                     if (dm < MOON_R) {
                         // the moon, its seas faint, veiled where the cloud crosses it
@@ -452,7 +514,7 @@ export default function snowTrain() {
                         cr = mix(cr, 0.97 * face, a), cg = mix(cg, 0.97 * face, a), cbl = mix(cbl, 1.0 * face, a);
                     }
                     else if (c < 0.1 && hash(x, r * 3 + 11) > 0.984) {
-                        const tw = 0.6 + 0.4 * Math.sin(t * (1.5 + hash(x, r) * 3) + hash(r, x) * 6.28);
+                        const tw = 0.6 + 0.4 * Math.sin(tS * Qp(1.5 + hash(x, r) * 3, SNOW) + hash(r, x) * 6.28); // patched
                         const s = (0.45 + 0.5 * tw) * smooth(48, 18, y);
                         cr = Math.max(cr, s * 0.9), cg = Math.max(cg, s * 0.93), cbl = Math.max(cbl, s);
                     }
@@ -467,7 +529,7 @@ export default function snowTrain() {
                 else if (m === RIVER) {
                     // the moon's glitter on the ice, and the train's windows above it
                     const road = Math.exp(-(((x + 0.5 - MOON[0]) / 5) ** 2));
-                    const spark = hash(x * 7 + ((t * 3) | 0), r * 5) > 0.93 ? 1 : 0;
+                    const spark = hash(x * 7 + ((tS * 3) | 0), r * 5) > 0.93 ? 1 : 0; // patched
                     cr += road * (0.25 + 0.6 * spark), cg += road * (0.28 + 0.6 * spark), cbl += road * (0.32 + 0.6 * spark);
                     const u = x + 0.5 - F;
                     if (x < MOUTH) {
@@ -480,7 +542,7 @@ export default function snowTrain() {
                     }
                 }
                 else if (m === PANE) {
-                    const g = 0.85 + 0.15 * Math.sin(t * 2.3 + x * 1.7);
+                    const g = 0.85 + 0.15 * Math.sin(tS * Qp(2.3, SNOW) + x * 1.7); // patched
                     (cr = g), (cg = 0.72 * g), (cbl = 0.32 * g);
                 }
                 // the train, between the far hills and the parapet
@@ -522,7 +584,7 @@ export default function snowTrain() {
                                 const wi = Math.floor((u - 28) / 4);
                                 const dim = hash(wi, 5) < 0.12 ? 0.45 : 1;
                                 const who = hash(wi, 6) < 0.3 && r === 45 && (c - 2) % 4 < 1.3 ? 0.55 : 1;
-                                const g = (0.9 + 0.1 * Math.sin(t * 1.3 + wi)) * dim * who;
+                                const g = (0.9 + 0.1 * Math.sin(t * Qp(1.3, LOOP) + wi)) * dim * who; // patched
                                 (tr = g), (tg = 0.72 * g), (tb = 0.34 * g);
                             }
                             else if (r === 46)
@@ -572,9 +634,9 @@ export default function snowTrain() {
                         const up = sy - y;
                         if (up < 0 || up > 30)
                             continue;
-                        const cx = sx - up * 0.3 - up * up * 0.012 + 2.4 * (noise(up * 0.15 - t * 0.6, sx, 0) - 0.5) * Math.min(1, up / 6);
+                        const cx = sx - up * 0.3 - up * up * 0.012 + 2.4 * (xfade((T) => noise(up * 0.15 - T * 0.6 + 200, sx, 0), t, LOOP) - 0.5) * Math.min(1, up / 6);
                         const wd = 0.9 + up * 0.2;
-                        const n = 0.45 + 0.55 * noise(x * 0.22 + t * 0.4, y * 0.3 + t * 0.9, 0);
+                        const n = 0.45 + 0.55 * xfade((T) => noise(x * 0.22 + T * 0.4 + 200, y * 0.3 + T * 0.9 + 200, 0), t, LOOP); // patched
                         s += Math.exp(-(((x + 0.5 - cx) / wd) ** 2)) * Math.exp(-up / 13) * n;
                     }
                     if (s > 0.01) {

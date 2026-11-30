@@ -19,10 +19,11 @@ PACKAGED_META := $(PACKAGED:%=$(APP_DIR)/scenes/%/meta.json)
 CURL_RAW := curl --silent --show-error --user $(ROKU_USER):$(ROKU_PASSWORD) --digest
 CURL     := $(CURL_RAW) --fail
 
-# THRESHOLD overrides a scene's change threshold for `make try` (see the porting skill).
+# THRESHOLD=<n> overrides the packaged scenes' change threshold for `build`, `deploy`
+# and `try`, without saving it (see the porting skill).
 THRESHOLD ?=
 
-.PHONY: help scene scenes preview pieces test test-update build try images deploy remove screenshot console clean check-env check-scene
+.PHONY: FORCE help scene scenes preview pieces test test-update build try images deploy remove screenshot console clean check-env check-scene
 
 help:
 	@echo "make pieces       List the ascii.rest pieces that can be ported, and which are done"
@@ -52,6 +53,16 @@ images:
 .SECONDEXPANSION:
 $(APP_DIR)/scenes/%/meta.json: scenes/%.json $$(wildcard scenes/patches/$$*.js) tools/render-scene.mjs tools/png.mjs package-lock.json
 	node tools/render-scene.mjs $*
+	@echo '$(THRESHOLD)' > $(@D)/.threshold
+
+# Each scene folder records the THRESHOLD it was rendered with in .threshold (empty for
+# the config's value; dotfiles aren't zipped). A packaged scene rendered with a different
+# THRESHOLD than this run's is re-rendered, so a THRESHOLD always takes effect, and
+# leaving it off goes back to the config's value.
+threshold_of = $(shell cat $(APP_DIR)/scenes/$(1)/.threshold 2>/dev/null)
+THRESHOLD_STALE := $(foreach s,$(PACKAGED),$(if $(filter-out x$(THRESHOLD),x$(call threshold_of,$(s))),$(s)))
+$(THRESHOLD_STALE:%=$(APP_DIR)/scenes/%/meta.json): FORCE
+FORCE:
 
 scenes: $(SCENES:%=$(APP_DIR)/scenes/%/meta.json)
 
@@ -61,6 +72,7 @@ check-scene:
 
 scene: check-scene
 	node tools/render-scene.mjs $(SCENE)
+	@echo '$(THRESHOLD)' > $(APP_DIR)/scenes/$(SCENE)/.threshold
 
 preview: check-scene $(PACKAGED_META)
 	node tools/preview-scene.mjs $(SCENE)
@@ -82,11 +94,10 @@ test-update:
 	@$(MAKE) --no-print-directory build SCENE=
 	node --test --test-update-snapshots tests/*.test.mjs
 
-# Renders with a threshold that isn't in scenes/<id>.json, so `make test` fails
-# until you run `make scene SCENE=<id>` (or save the value in the config).
+# Deploys only SCENE, rendered with a threshold that isn't in scenes/<id>.json. The
+# next build without THRESHOLD re-renders it with the config's value.
 try: check-env check-scene
 	@test -n "$(THRESHOLD)" || (echo "usage: make try SCENE=<id> THRESHOLD=<n>"; exit 1)
-	THRESHOLD=$(THRESHOLD) node tools/render-scene.mjs $(SCENE)
 	@$(MAKE) --no-print-directory deploy
 
 deploy: check-env build

@@ -1,0 +1,19 @@
+{
+  "piece": "cloud-sea",
+  "module": "scenes/patches/cloud-sea.js",
+  "fps": 15,
+  "start": 10,
+  "loopSeconds": 30,
+  "dissolveSeconds": 8,
+  "threshold": 16,
+  "fit": "cover",
+  "snap": true,
+  "focusX": 0.5,
+  "focusY": 0.5,
+  "notes": [
+    "Time inputs: the cloud sea drifts at 0.12 units/s (its profile wraps every 417 s); the sun pulses every 4 s; star twinkle; light running over the billow tops (noise); three birds crossing.",
+    "The drifting sea is about 70% of the data and costs about 10 KB/s whatever the threshold (16: -8%, 24: -21%). Unpatched at 120 s: 1213 KB.",
+    "The patch makes the scene repeat exactly every 30 s: the billows are heaped from noise crossfaded between two drift positions, so they slowly reshape as they drift. Halfway through the loop the sea looks a little calmer than the original. A 30 s whole loop is shorter than the usual 60 s: check on the TV that the repeat doesn't show.",
+    "Sizes: 327 KB at 12 with a 30 s loop (415 KB with 40 s); 297 KB at 16 (kept)."
+  ]
+}

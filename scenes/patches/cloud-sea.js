@@ -1,6 +1,29 @@
 // ascii.rest piece "cloud-sea" (MIT, bas3line), from https://ascii.rest/pieces/cloud-sea.js on 2026-11-29.
-// It isn't in the npm package (ascii.rest 0.4.0), so the repo keeps a copy. Not yet
-// ported: unchanged from the website so far. List any patch changes here.
+// It isn't in the npm package (ascii.rest 0.4.0), so the repo keeps a copy.
+// roku-dusk patch: the whole scene repeats exactly every LOOP seconds (must equal
+// loopSeconds):
+//   1. The cloud sea still drifts at 0.12 units a second, but the noise its billows
+//      are heaped from is crossfaded between two drift positions LOOP seconds apart
+//      (rescaled to keep its contrast), so they slowly reshape as they drift. The texture and the light
+//      running over the tops are crossfaded the same way (xfade).
+//   2. Each bird keeps its speed and wraps after one crossing per LOOP (a longer trip
+//      off screen). The birds' bob and wingbeat and the star twinkle are rounded to
+//      whole cycles per LOOP (Qp). The sun's 4 s pulse already fits.
+// Everything else is unchanged.
+// --- roku-dusk loop helpers (patched in) ---
+// wrap: t mod P, rounded to a microsecond so t and t + P give exactly the same value.
+const wrap = (t, P) => Math.round((((t % P) + P) % P) * 1e6) / 1e6;
+// Qp: a rate (radians a second) rounded to a whole number of cycles per P seconds.
+const Qp = (w, P) => (Math.max(1, Math.round((w * P) / (2 * Math.PI))) * 2 * Math.PI) / P;
+// xfade: a value that drifts with time, crossfaded between tau and tau - P (tau in
+// [0, P)) so it repeats every P, and rescaled about its mean to keep its contrast.
+function xfade(at, tau, P, mean = 0.5) {
+    const a = tau / P;
+    const v = (1 - a) * (at(tau) - mean) + a * (at(tau - P) - mean);
+    return mean + v / Math.sqrt((1 - a) * (1 - a) + a * a);
+}
+// --- end of loop helpers ---
+const LOOP = 30;
 export const meta = {
     name: "cloud sea",
     category: "scenes",
@@ -180,8 +203,26 @@ export default function cloudSea() {
     const lay = new Uint8Array(N);
     const sv = new Float32Array(N), sl = new Float32Array(N), uu = new Float32Array(N), dtop = new Float32Array(N);
     const FR = new Float32Array(N), FG = new Float32Array(N), FB = new Float32Array(N);
+    // patched: the noise under each billow row's heights, and its mean, so the
+    // crossfade happens before the heaping (keeping the billows' shape)
+    const NT = new Float32Array(NL * US), NM = new Float32Array(NL);
+    for (let j = 0; j < NL; j++) {
+        let s = 0;
+        for (let i = 0; i < US; i++)
+            s += NT[j * US + i] = fbm((i / RES) * 0.9, j * 4.7, 4, PU * 0.9);
+        NM[j] = s / US;
+    }
+    const nAt = (j, u) => {
+        let su = u * RES;
+        su = ((su % US) + US) % US;
+        const i0 = su | 0, f = su - i0, i1 = (i0 + 1) % US, o = j * US;
+        return NT[o + i0] + (NT[o + i1] - NT[o + i0]) * f;
+    };
     return (t, { color } = {}) => {
-        const drift = t * 0.12;
+        t = wrap(t, LOOP); // patched
+        const A = t / LOOP, K1 = 1 - A, NORM = 1 / Math.sqrt(K1 * K1 + A * A); // patched: crossfade weights
+        const D1 = t * 0.12, D2 = (t - LOOP) * 0.12;
+        const htAt = (j, u) => 0.05 + 0.36 * Math.pow(smooth(0.28, 0.74, NM[j] + (K1 * (nAt(j, u + D1) - NM[j]) + A * (nAt(j, u + D2) - NM[j])) * NORM), 0.85); // patched
         const pulse = Math.sin((t / 4) * Math.PI * 2);
         mat.fill(SKY);
         // Resolve each column front to back, billow rows from the nearest out.
@@ -191,18 +232,14 @@ export default function cloudSea() {
             for (let j = NL - 1; j >= 0 && ub > 0; j--) {
                 const dy = DY[j];
                 const base = HZ + dy;
-                const u = (xc - 100) / dy * WB + drift + j * 13.7;
-                let su = u * RES;
-                su = ((su % US) + US) % US;
-                const i0 = su | 0, f = su - i0, i1 = (i0 + 1) % US;
-                const o = j * US;
-                const ht = HT[o + i0] + (HT[o + i1] - HT[o + i0]) * f;
+                const u = (xc - 100) / dy * WB + j * 13.7; // patched: drift is added in the crossfade
+                const ht = htAt(j, u); // patched
                 const h = ht * dy;
                 const top = base - h;
                 const r0 = Math.max(0, Math.ceil(top - 0.5));
                 if (r0 >= ub)
                     continue;
-                const slope = SL[o + i0] + (SL[o + i1] - SL[o + i0]) * f;
+                const slope = (htAt(j, u + 0.05) - htAt(j, u - 0.05)) * 10; // patched
                 for (let r = r0; r < ub; r++) {
                     const k = r * W + x;
                     (mat[k] = SEA), (lay[k] = j), (sv[k] = (base - r - 0.5) / h), (sl[k] = slope), (uu[k] = u), (dtop[k] = r + 0.5 - top);
@@ -236,7 +273,7 @@ export default function cloudSea() {
                     }
                     // the first stars, high up where the sky has gone to charcoal
                     if (r < 16 && hash(x, r * 5 + 3) > 0.992) {
-                        const tw = 0.55 + 0.45 * Math.sin(t * (0.8 + hash(r, x) * 1.6) + hash(x, r) * 6.28);
+                        const tw = 0.55 + 0.45 * Math.sin(t * Qp(0.8 + hash(r, x) * 1.6, LOOP) + hash(x, r) * 6.28); // patched
                         const st = tw * smooth(16, 2, r) * 0.7;
                         cr = Math.max(cr, st * 0.95), cg = Math.max(cg, st * 0.92), cb = Math.max(cb, st * 0.86);
                     }
@@ -252,9 +289,9 @@ export default function cloudSea() {
                     // the flank turned toward the sun catches more of it
                     const side = clamp(0.5 - sl[k] * (dx < 0 ? -1 : 1) * 0.9);
                     const close = smooth(3, 14, dy);
-                    const tex = (noise(u * 3.2, s * 2.5 + j * 5.3, 0) - 0.5) * 0.18 * close;
+                    const tex = (xfade((T) => noise((u + T * 0.12) * 3.2 + 400, s * 2.5 + j * 5.3, 0), t, LOOP) - 0.5) * 0.18 * close; // patched
                     // light running over the tops
-                    const sh = noise(u * 2.2 - t * 0.35, j * 1.7 + t * 0.25, 0);
+                    const sh = xfade((T) => noise((u + T * 0.12) * 2.2 - T * 0.35 + 400, j * 1.7 + T * 0.25 + 400, 0), t, LOOP); // patched
                     const shimmer = smooth(0.55, 0.85, sh) * rim * (0.1 + 0.45 * near);
                     const az = 0.25 + 0.9 * near;
                     let b = (0.07 + 0.17 * face + 0.22 * (side - 0.5) * face + tex) * az + rim * (0.22 + 0.55 * near) + shimmer;
@@ -280,9 +317,10 @@ export default function cloudSea() {
         }
         // --- a few birds crossing ----------------------------------------------
         for (let i = 0; i < 3; i++) {
-            const bx = Math.floor(((t * (4.5 + i * 0.4) + i * 11 + 30) % (W + 40)) - 20);
-            const by = Math.round(16 + i * 2.6 + 0.8 * Math.sin(t * 0.9 + i * 2));
-            const up = Math.sin(t * 7 + i * 1.9) > 0;
+            const bv = 4.5 + i * 0.4, bspan = (bv * LOOP) / Math.max(1, Math.floor((bv * LOOP) / (W + 40))); // patched
+            const bx = Math.floor(((t * bv + i * 11 + 30) % bspan) - 20);
+            const by = Math.round(16 + i * 2.6 + 0.8 * Math.sin(t * Qp(0.9, LOOP) + i * 2));
+            const up = Math.sin(t * Qp(7, LOOP) + i * 1.9) > 0;
             // a body and two wings, raised or swept down
             const cells = up ? [[0, 0], [-1, -1], [1, -1], [-2, -1], [2, -1]] : [[0, 0], [-1, 0], [1, 0], [-2, 1], [2, 1]];
             for (const [ox, oy] of cells) {
