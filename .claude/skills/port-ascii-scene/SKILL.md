@@ -229,11 +229,7 @@ of the patch listing every change. Keep patches minimal. Common fixes:
   equals "frames", "frames" matches "expected", and apply + present stays well under the
   budget. Watch at least one loop (`loops` counts them) to judge the seam by eye.
 
-## 6. Update the store listing
-
-In `store/listing.md`, add the scene to the scene list in the online description.
-
-Then make the scene's store screenshot:
+## 6. Update the store screenshots
 
 1. Pick two or three candidate frames that show the scene at its best (for example the
    the aurora at its brightest). Avoid frames inside the last `dissolveSeconds`, which
@@ -252,8 +248,7 @@ Then make the scene's store screenshot:
      `--focus-y 0` puts the bars all at the bottom. Bars at the top looked bad in
      alpine-dawn, and in deep-reef the user preferred no bars at all.
    - `--focus-x <0-1>` (or `--focus-y`) moves the crop.
-3. Copy them to `store/` with the same name. If you used an option or a worked-out
-   frame, add the scene to the table in `store/listing.md`.
+3. Copy them to `store/` with the same name.
 4. Remind the user to review them and delete any that don't need to be kept.
 
 Re-render the screenshot whenever the scene's look changes (a patch, a new `start` or

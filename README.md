@@ -51,7 +51,7 @@ tools/
   list-pieces.mjs         # Which ascii.rest pieces can be ported
   scene-data.mjs, png.mjs # Shared helpers
 tests/                    # `make test`: scene data, loop, layouts, package rules and size
-store/listing.md          # Streaming Store name, descriptions and asset checklist
+store/                    # Streaming Store screenshots
 .claude/skills/port-ascii-scene/SKILL.md   # How to port a new scene (for people and agents)
 Makefile                  # pieces / scene / preview / test / build / deploy / console ...
 .env.example              # Copy to .env with your Roku's IP and dev password
