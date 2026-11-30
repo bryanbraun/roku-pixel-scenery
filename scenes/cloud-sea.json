@@ -14,9 +14,7 @@
   "notes": [
     "Time inputs: the cloud sea drifts at 0.12 units/s (its profile wraps every 417 s); the sun pulses every 4 s; star twinkle; light running over the billow tops (noise); three birds crossing.",
     "The drifting sea is about 70% of the data and costs about 10 KB/s whatever the threshold (16: -8%, 24: -21%). Unpatched at 120 s: 1213 KB.",
-    "The patch makes the scene repeat exactly every 30 s: the billows are heaped from noise crossfaded between two drift positions, so they slowly reshape as they drift. Halfway through the loop the sea looks a little calmer than the original. A 30 s whole loop is shorter than the usual 60 s: check on the TV that the repeat doesn't show.",
-    "Sizes: 327 KB at 12 with a 30 s loop (415 KB with 40 s); 297 KB at 16 (kept).",
-    "Streaks behind the bright cloud edges (TV, Nov 2026: unnoticeable at threshold 8, subtle at 12, very visible at 16) were small dots left lit where the cloud had gone (84, 200 and 419 a frame). The renderer now always clears vanishing dots: 0 left, 297 -> 300 KB. With that rule: 325 KB at threshold 12, 366 KB at 8.",
-    "Dot threshold 100 (Nov 2026): the light streaks of stale small dots that remained at every threshold down to 4 were gone on the TV at 16 with dot threshold 100 (343 KB). With the dot threshold catching visible errors, threshold 16 -> 24 brings it back to about 307 KB. Check 24 on the TV."
+    "The patch makes the scene repeat exactly every 30 s: the billows are heaped from noise crossfaded between two drift positions, so they slowly reshape as they drift. Halfway through the loop the sea looks a little calmer than the original. A 30 s whole loop is shorter than the usual 60 s; the repeat didn't show on the TV.",
+    "Sizes: 327 KB at 12 with a 30 s loop (415 KB with 40 s), 297 KB at 16. At 16 the TV showed streaks behind the bright cloud edges: dots left lit where the cloud had gone (fixed by the renderer's vanishing-dot rule), then faint stale small dots (fixed by dot threshold 100: 343 KB at 16). Threshold 24 with dot threshold 100 is back to about 307 KB and looked right on the TV (Nov 2026)."
   ]
 }

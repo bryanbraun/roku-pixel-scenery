@@ -1,4 +1,4 @@
-// roku-dusk patch of ascii.rest v0.4.0 dist/pieces/marine-drive.js (MIT, bas3line).
+// pixel-scenery patch of ascii.rest v0.4.0 dist/pieces/marine-drive.js (MIT, bas3line).
 // Used by scenes/marine-drive.json ("module"). The whole scene repeats exactly every
 // LOOP = 60 s (must equal loopSeconds), and the bay, the failing lamp, the TVs, the
 // beacons and the stars every SEA = 20 s (must be in shortLoopSeconds):
@@ -12,7 +12,7 @@
 //      star twinkle are rounded to whole cycles per SEA (Qp); the lamp's stutter
 //      pattern repeats with it. The rooms switching off and on are rounded per LOOP.
 // Everything else is unchanged.
-// --- roku-dusk loop helpers (patched in) ---
+// --- pixel-scenery loop helpers (patched in) ---
 // wrap: t mod P, rounded to a microsecond so t and t + P give exactly the same value.
 const wrap = (t, P) => Math.round((((t % P) + P) % P) * 1e6) / 1e6;
 // Qp: a rate (radians a second) rounded to a whole number of cycles per P seconds.

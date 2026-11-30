@@ -1,5 +1,5 @@
 // Checks the package against Roku's screensaver rules and store limits.
-// Run with `make test` (which builds out/roku-dusk.zip first).
+// Run with `make test` (which builds out/pixel-scenery.zip first).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -54,8 +54,8 @@ test("no components screensavers can't use", () => {
 // main.brs plays a random scene from pkg:/scenes, so the package must hold every
 // scene (`make test` builds it with all of them) and nothing else there.
 test("the package holds every scene, each with its data", () => {
-  const zip = join(ROOT, "out", "roku-dusk.zip");
-  assert.ok(existsSync(zip), "out/roku-dusk.zip is missing: run make test (it builds first)");
+  const zip = join(ROOT, "out", "pixel-scenery.zip");
+  assert.ok(existsSync(zip), "out/pixel-scenery.zip is missing: run make test (it builds first)");
   const files = execFileSync("zipinfo", ["-1", zip], { encoding: "utf8" }).split("\n");
   const packaged = new Set(files.filter((f) => f.startsWith("scenes/")).map((f) => f.split("/")[1]).filter(Boolean));
   const configs = readdirSync(join(ROOT, "scenes")).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
@@ -71,8 +71,8 @@ test("the package holds every scene, each with its data", () => {
 // busy scenes may use up to the limit. See "Size budget" in the porting skill.
 const SCENE_LIMIT_KB = 500;
 test(`each scene's frames.bin is ${SCENE_LIMIT_KB} KB or less, zipped`, () => {
-  const zip = join(ROOT, "out", "roku-dusk.zip");
-  assert.ok(existsSync(zip), "out/roku-dusk.zip is missing: run make test (it builds first)");
+  const zip = join(ROOT, "out", "pixel-scenery.zip");
+  assert.ok(existsSync(zip), "out/pixel-scenery.zip is missing: run make test (it builds first)");
   const over = execFileSync("zipinfo", ["-l", zip], { encoding: "utf8" })
     .split("\n")
     .map((line) => line.trim().split(/\s+/))
@@ -84,8 +84,8 @@ test(`each scene's frames.bin is ${SCENE_LIMIT_KB} KB or less, zipped`, () => {
 });
 
 test("package fits the 4 MB store limit", () => {
-  const zip = join(ROOT, "out", "roku-dusk.zip");
-  assert.ok(existsSync(zip), "out/roku-dusk.zip is missing: run make test (it builds first)");
+  const zip = join(ROOT, "out", "pixel-scenery.zip");
+  assert.ok(existsSync(zip), "out/pixel-scenery.zip is missing: run make test (it builds first)");
   const mb = statSync(zip).size / 1024 / 1024;
   assert.ok(mb <= 4, `package is ${mb.toFixed(2)} MB (certification criterion 3.7: 4 MB or less)`);
 });

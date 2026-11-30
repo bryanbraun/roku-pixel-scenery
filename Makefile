@@ -5,7 +5,7 @@
 
 APP_DIR  := app
 OUT_DIR  := out
-ZIP      := $(OUT_DIR)/roku-dusk.zip
+ZIP      := $(OUT_DIR)/pixel-scenery.zip
 ROKU_USER ?= rokudev
 # Every scenes/<id>.json is a scene. The screensaver plays a random packaged scene.
 # SCENE=<id> picks one: `scene`, `preview` and `try` need it, and with `build` or
@@ -25,8 +25,14 @@ CURL     := $(CURL_RAW) --fail
 THRESHOLD ?=
 DOT_THRESHOLD ?=
 OVERRIDES := $(THRESHOLD)/$(DOT_THRESHOLD)
+# The version in app/manifest (major.minor.build), used to name signed packages.
+VERSION  := $(shell awk -F= '/^major_version=/{a=$$2} /^minor_version=/{b=$$2} /^build_version=/{c=$$2} END{print a"."b"."c}' $(APP_DIR)/manifest)
+PKG_OUT  := $(OUT_DIR)/pixel-scenery-$(VERSION).pkg
+# A copy of each signed package is kept here (git-ignored, and `make clean` leaves it):
+# a package and its password are how the signing key is restored (`make rekey`).
+BACKUP_DIR := backups
 
-.PHONY: FORCE help scene scenes preview pieces test test-update build try images deploy remove screenshot console clean check-env check-scene
+.PHONY: FORCE help scene scenes preview pieces test test-update build try images deploy package genkey rekey remove screenshot console clean check-env check-signing check-scene
 
 help:
 	@echo "make pieces       List the ascii.rest pieces that can be ported, and which are done"
@@ -38,6 +44,9 @@ help:
 	@echo "make build        Render any stale scenes and zip app/ into $(ZIP) (SCENE=<id>: only that scene)"
 	@echo "make deploy       Build and sideload to the Roku at ROKU_IP (SCENE=<id>: only that scene)"
 	@echo "make try          Render SCENE=<id> with THRESHOLD=<n> and/or DOT_THRESHOLD=<n> (not saved), sideload only it"
+	@echo "make package      Test, sideload every scene, and have the Roku sign it: $(PKG_OUT)"
+	@echo "make genkey       Generate a new signing key on the Roku (one time; replaces its key)"
+	@echo "make rekey        Load the signing key from an earlier package: PKG=<file.pkg>"
 	@echo "make remove       Uninstall the sideloaded dev app"
 	@echo "make screenshot   Save a screenshot of the dev app to $(OUT_DIR)/"
 	@echo "make console      Open the screensaver debug console (port 8087)"
@@ -112,6 +121,48 @@ deploy: check-env build
 	if [ -z "$$status" ]; then echo "Uploaded, but no install status found in the response."; exit 1; else echo "$$status"; fi; \
 	echo "$$status" | grep -q "Install Failure" && exit 1 || true
 
+# Signed package for the Streaming Store (see "Publishing" in the README). Runs the
+# tests, sideloads the full app with the configs' settings, then has the Roku sign it
+# with the key stored on it, and downloads the .pkg.
+package: check-env check-signing
+	@test -z "$(SCENE)$(THRESHOLD)$(DOT_THRESHOLD)" || (echo "make package always packages every scene with the configs' settings: leave out SCENE, THRESHOLD and DOT_THRESHOLD."; exit 1)
+	@$(MAKE) --no-print-directory test
+	@$(MAKE) --no-print-directory deploy
+	@page=$$($(CURL) "http://$(ROKU_IP)/plugin_package") || exit 1; \
+	if ! echo "$$page" | grep -q "$(ROKU_DEV_ID)"; then \
+		echo "The Packager page doesn't show Dev ID $(ROKU_DEV_ID), so the Roku may hold a different signing key."; \
+		echo "Check http://$(ROKU_IP)/plugin_package, or load the key with: make rekey PKG=<an earlier .pkg>"; exit 1; fi
+	@echo "Signing Pixel Scenery $(VERSION)..."
+	@resp=$$($(CURL) --form-string "mysubmit=Package" --form-string "app_name=Pixel Scenery/$(VERSION)" \
+		--form-string "passwd=$(ROKU_SIGN_PASSWORD)" --form-string "pkg_time=$$(date +%s)000" \
+		"http://$(ROKU_IP)/plugin_package") || exit 1; \
+	path=$$(echo "$$resp" | grep -oE 'pkgs/+[A-Za-z0-9_.-]+\.pkg' | head -1); \
+	if [ -z "$$path" ]; then \
+		echo "The Roku didn't return a package. Check ROKU_SIGN_PASSWORD, and that the Roku is linked to your developer account and online."; exit 1; fi; \
+	$(CURL) -o "$(PKG_OUT)" "http://$(ROKU_IP)/$$path" || exit 1; \
+	mkdir -p $(BACKUP_DIR) && cp "$(PKG_OUT)" $(BACKUP_DIR)/ || exit 1; \
+	echo "Saved $(PKG_OUT), with a copy in $(BACKUP_DIR)/. Upload it in the Developer Dashboard."
+
+# One time per app: generates a new signing key on the Roku and prints its Dev ID and
+# password. Every update of a published app must be signed with the same key, so this
+# asks first: it replaces the key on the device (an earlier package can restore it with
+# `make rekey`).
+genkey: check-env
+	@echo "This generates a new signing key on the Roku at $(ROKU_IP), replacing the one it holds."
+	@echo "Don't run it for an app that's already published: use make rekey with its package instead."
+	@read -p "Type genkey to continue: " answer; test "$$answer" = genkey || (echo "Cancelled."; exit 1)
+	@echo "Running genkey (about 30 s). Save the Dev ID and password it prints, in .env and a password manager."
+	@(printf 'genkey\r\n'; sleep 30) | nc $(ROKU_IP) 8080
+
+# Loads the signing key from an earlier signed package (with its password) onto the Roku.
+rekey: check-env
+	@test -n "$(PKG)" || (echo "usage: make rekey PKG=<a .pkg signed with the key>"; exit 1)
+	@test -n "$(ROKU_SIGN_PASSWORD)" || (echo "ROKU_SIGN_PASSWORD is not set (see .env.example)."; exit 1)
+	@resp=$$($(CURL_RAW) --form-string "mysubmit=Rekey" -F "archive=@$(PKG)" \
+		--form-string "passwd=$(ROKU_SIGN_PASSWORD)" "http://$(ROKU_IP)/plugin_inspect") || exit 1; \
+	if echo "$$resp" | grep -qi "success"; then echo "Rekeyed the Roku with the key from $(PKG)."; \
+	else echo "Rekey failed: check that ROKU_SIGN_PASSWORD is the password for $(PKG)."; exit 1; fi
+
 remove: check-env
 	@$(CURL) --form-string "mysubmit=Delete" --form-string "archive=" \
 		"http://$(ROKU_IP)/plugin_install" > /dev/null && echo "Removed dev app"
@@ -130,6 +181,10 @@ console: check-env
 
 clean:
 	rm -rf $(OUT_DIR)
+
+check-signing:
+	@test -n "$(ROKU_DEV_ID)" || (echo "ROKU_DEV_ID is not set. See Publishing in the README (make genkey prints it)."; exit 1)
+	@test -n "$(ROKU_SIGN_PASSWORD)" || (echo "ROKU_SIGN_PASSWORD is not set. See Publishing in the README (make genkey prints it)."; exit 1)
 
 check-env:
 	@test -n "$(ROKU_IP)" || (echo "ROKU_IP is not set. Copy .env.example to .env and fill it in."; exit 1)

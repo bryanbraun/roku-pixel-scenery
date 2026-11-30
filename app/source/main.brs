@@ -13,7 +13,7 @@ sub RunScreenSaver()
         if fs.Exists("pkg:/scenes/" + name + "/meta.json") then ids.Push(name)
     end for
     if ids.Count() = 0 then
-        print "roku-dusk: no scenes in pkg:/scenes"
+        print "pixel-scenery: no scenes in pkg:/scenes"
         return
     end if
     ids.Sort()
@@ -21,6 +21,6 @@ sub RunScreenSaver()
     ' Rnd's sequence may repeat between starts, so mix in the clock.
     now = CreateObject("roDateTime")
     pick = (now.GetMilliseconds() + Rnd(1000)) mod ids.Count()
-    print "roku-dusk: playing "; ids[pick]; " ("; ids.Count(); " scenes)"
+    print "pixel-scenery: playing "; ids[pick]; " ("; ids.Count(); " scenes)"
     PlayScene(ids[pick])
 end sub

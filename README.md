@@ -23,7 +23,7 @@ Includes the following scenes (15 total):
 
 A scene is randomly selected each time the screensaver begins.
 
-*Note: I used AI to help migrate and compress the the original screensavers.*
+*Note: I used AI to help migrate the artwork and format it to be used as a Roku screensavers.*
 
 ## Key Documents
 
@@ -44,7 +44,7 @@ app/                      # Everything in here is zipped into the sideload packa
   images/                 # App icons, generated from art/icon.png by `make images`
 art/icon.png              # Source artwork for the icons and store poster
 scenes/<id>.json          # Per-scene settings: start, loops, dissolve, threshold, crop
-scenes/patches/<id>.js    # Optional patched copy of a piece (alpine-dawn: looping clouds)
+scenes/patches/<id>.js    # Patched copies of pieces (to loop seamlessly and fit the size budget)
 tools/
   render-scene.mjs        # Runs an ascii.rest piece in Node -> meta.json, frames.bin, atlases
   preview-scene.mjs       # Decodes a scene like the player does, checks the loop -> PNGs
@@ -71,13 +71,14 @@ cp .env.example .env
 
 Then edit `.env` and set `ROKU_IP` and `ROKU_PASSWORD` (see developer mode below).
 
-| Command                             | What it does                                                                                                                                               |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make build`                        | Renders any scene whose config, patch, tools or `THRESHOLD` changed, then zips `app/` into `out/roku-dusk.zip`. It prints the size against the 4 MB limit. |
-| `make test`                         | Builds, then checks every scene and the package (see Tests).                                                                                               |
-| `make preview SCENE=<id>`           | Checks that the loop wraps exactly, and writes 720p PNGs to `out/preview/`.                                                                                |
-| `make pieces`                       | Lists the ascii.rest pieces the pipeline can port, and which are done.                                                                                     |
-| `make try SCENE=<id> THRESHOLD=<n>` | Renders a scene with a different change threshold (and/or `DOT_THRESHOLD=<n>`), without saving it, and sideloads it, to judge on the TV.                   |
+| Command                             | What it does                                                                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make build`                        | Renders any scene whose config, patch, tools, `THRESHOLD` or `DOT_THRESHOLD` changed, then zips `app/` into `out/pixel-scenery.zip`. It prints the size against the 4 MB limit. |
+| `make test`                         | Builds, then checks every scene and the package (see Tests).                                                                                                                    |
+| `make preview SCENE=<id>`           | Checks that the loop wraps exactly, and writes 720p PNGs to `out/preview/`.                                                                                                     |
+| `make pieces`                       | Lists the ascii.rest pieces the pipeline can port, and which are done.                                                                                                          |
+| `make try SCENE=<id> THRESHOLD=<n>` | Renders a scene with a different change threshold (and/or `DOT_THRESHOLD=<n>`), without saving it, and sideloads it, to judge on the TV.                                        |
+| `make package`                      | Tests, sideloads every scene, and has the Roku sign it into a `.pkg` for the Streaming Store (see Package for the Streaming Store).                                             |
 
 ## Tests
 
@@ -133,7 +134,7 @@ on the Roku and read the stats line (see Debug).
 make deploy
 ```
 
-This builds `out/roku-dusk.zip` with every scene and uploads it to the device's
+This builds `out/pixel-scenery.zip` with every scene and uploads it to the device's
 Development Application Installer. The screensaver picks a scene at random each time it
 starts. To preview one scene, package only that one:
 
@@ -141,7 +142,7 @@ starts. To preview one scene, package only that one:
 make deploy SCENE=kyoto-dusk
 ```
 
- Only one dev app can be sideloaded at a time, and a new one replaces the old.
+Only one dev app can be sideloaded at a time, and a new one replaces the old.
 To do it by hand, run `make build` and upload the zip at `http://<ROKU_IP>`.
 
 ## 3. Run it
@@ -165,7 +166,7 @@ the screensaver, and `print` output and crashes will show up there. If you see n
 While the screensaver runs, the player prints a line like this every 5 seconds:
 
 ```
-roku-dusk stats: 75 updates for 75 frames (75 expected), avg changes 268, avg apply 1 ms, avg present 0 ms, max 4 ms (budget 66 ms), loops 0
+pixel-scenery stats: 75 updates for 75 frames (75 expected), avg changes 268, avg apply 1 ms, avg present 0 ms, max 4 ms (budget 66 ms), loops 0
 ```
 
 - **updates vs frames:** fewer updates than frames means the device fell behind and
@@ -184,6 +185,48 @@ make screenshot
 
 This saves a screenshot to `out/`. Take it while the screensaver preview is running.
 
+## 5. Package for the Streaming Store
+
+The Developer Dashboard takes a signed `.pkg`, not the zip you sideload. The Roku signs
+it, with a signing key stored on the device, so packaging needs your development Roku
+linked to your developer account and online.
+
+**Once: generate the signing key.**
+
+```bash
+make genkey
+```
+
+This runs Roku's `genkey` utility on the device (port 8080) and prints a **Dev ID** and a
+**password**. Put them in `.env` as `ROKU_DEV_ID` and `ROKU_SIGN_PASSWORD`, and keep the
+password in a password manager too. Every update of the published app has to be signed
+with this same key, so don't run `genkey` again for this app: it replaces the key on the
+device. If the output says "Command not recognized", run it again.
+
+**Each release:**
+
+1. Raise the version in `app/manifest` (`major_version`, `minor_version`): the dashboard
+   expects each update to have a higher version.
+2. Package it:
+
+   ```bash
+   make package
+   ```
+
+   This runs the tests, sideloads every scene with the configs' settings, checks the
+   Roku holds the key for `ROKU_DEV_ID`, has it sign the app, and downloads
+   `out/pixel-scenery-<version>.pkg`. It also copies the package to `backups/`
+   (git-ignored, and `make clean` leaves it), because a package and its password are
+   how you get the signing key back.
+3. Upload the `.pkg` in the Developer Dashboard.
+
+**On another Roku, or after a different key was generated on this one,** load the key from
+an earlier package:
+
+```bash
+make rekey PKG=path/to/pixel-scenery-0.4.1.pkg
+```
+
 ## Editing tips
 
 - After a change, run `make deploy` again. If the installer says "Identical to previous
@@ -195,3 +238,8 @@ This saves a screenshot to `out/`. Take it while the screensaver preview is runn
 - **Icons:** edit `art/icon.png` (any size with roughly a 4:3 aspect ratio), then run
   `make images`. The icons are JPEGs to save package space. The sizes are FHD 540×405
   (also the store poster) and HD 290×218.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The scenes come from [ascii.rest](https://ascii.rest), also MIT
+(see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).

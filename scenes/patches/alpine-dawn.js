@@ -1,4 +1,4 @@
-// roku-dusk patch of ascii.rest v0.4.0 dist/pieces/alpine-dawn.js (MIT, bas3line).
+// pixel-scenery patch of ascii.rest v0.4.0 dist/pieces/alpine-dawn.js (MIT, bas3line).
 // Used by scenes/alpine-dawn.json ("module"). Changes, all in the high-cloud layer,
 // so the clouds repeat exactly once per 200 s loop and the loop dissolve never
 // blends two different cloud positions:

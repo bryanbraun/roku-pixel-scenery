@@ -1,6 +1,6 @@
 // ascii.rest piece "snow-train" (MIT, bas3line), from https://ascii.rest/pieces/snow-train.js on 2026-11-29.
 // It isn't in the npm package (ascii.rest 0.4.0), so the repo keeps a copy.
-// roku-dusk patch: the whole scene repeats exactly every LOOP = 60 s (must equal
+// pixel-scenery patch: the whole scene repeats exactly every LOOP = 60 s (must equal
 // loopSeconds), and the snow, twinkle and glitter every SNOW = 30 s (must be in
 // shortLoopSeconds):
 //   1. The train crosses once per LOOP: SPEED 7 -> 6.35 cells a second (9% slower).
@@ -18,7 +18,7 @@
 //      over the pause after the last coach leaves, the next train approaches through
 //      the tunnel and its beam brightens along the track, full by the time it emerges.
 // Everything else is unchanged.
-// --- roku-dusk loop helpers (patched in) ---
+// --- pixel-scenery loop helpers (patched in) ---
 // wrap: t mod P, rounded to a microsecond so t and t + P give exactly the same value.
 const wrap = (t, P) => Math.round((((t % P) + P) % P) * 1e6) / 1e6;
 // Qp: a rate (radians a second) rounded to a whole number of cycles per P seconds.

@@ -1,6 +1,7 @@
 {
-  "name": "roku-dusk-tools",
+  "name": "pixel-scenery",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Pixel Scenery: offline renderer that turns ascii.rest pieces into Roku screensaver data",
   "scripts": {

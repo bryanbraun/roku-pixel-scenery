@@ -1,4 +1,4 @@
-// roku-dusk patch of ascii.rest v0.4.0 dist/pieces/varanasi-ghats.js (MIT, bas3line).
+// pixel-scenery patch of ascii.rest v0.4.0 dist/pieces/varanasi-ghats.js (MIT, bas3line).
 // Used by scenes/varanasi-ghats.json ("module"). The whole scene repeats exactly every
 // LOOP = 60 s (must equal loopSeconds), and the river and the lamps every WS = 20 s
 // (must be in shortLoopSeconds):
@@ -11,7 +11,7 @@
 //      upstream and back over each LOOP. Its bob is rounded to whole cycles per LOOP.
 //   5. The high streaks of cloud are crossfaded over LOOP (a plain mix).
 // Everything else is unchanged.
-// --- roku-dusk loop helpers (patched in) ---
+// --- pixel-scenery loop helpers (patched in) ---
 // wrap: t mod P, rounded to a microsecond so t and t + P give exactly the same value.
 const wrap = (t, P) => Math.round((((t % P) + P) % P) * 1e6) / 1e6;
 // Qp: a rate (radians a second) rounded to a whole number of cycles per P seconds.

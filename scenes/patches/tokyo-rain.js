@@ -1,4 +1,4 @@
-// roku-dusk patch of ascii.rest v0.4.0 dist/pieces/tokyo-rain.js (MIT, bas3line).
+// pixel-scenery patch of ascii.rest v0.4.0 dist/pieces/tokyo-rain.js (MIT, bas3line).
 // Used by scenes/tokyo-rain.json ("module"). The whole scene repeats exactly every
 // LOOP = 24 s (must equal loopSeconds), the piece's own cycle: the walker and the
 // traffic light already repeat every 24 s. The rain and the road repeat every RS = 4 s
@@ -13,7 +13,7 @@
 //   5. The low cloud is crossfaded over LOOP. The lanterns' sway is rounded to whole
 //      cycles per LOOP (Qp).
 // Everything else is unchanged.
-// --- roku-dusk loop helpers (patched in) ---
+// --- pixel-scenery loop helpers (patched in) ---
 // wrap: t mod P, rounded to a microsecond so t and t + P give exactly the same value.
 const wrap = (t, P) => Math.round((((t % P) + P) % P) * 1e6) / 1e6;
 // Qp: a rate (radians a second) rounded to a whole number of cycles per P seconds.

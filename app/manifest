@@ -2,9 +2,9 @@
 # Note: screensavers use `screensaver_title` and must NOT include `title`
 # (Static Analysis would treat the package as a channel and block publishing).
 screensaver_title=Pixel Scenery
-major_version=0
-minor_version=4
-build_version=1
+major_version=1
+minor_version=0
+build_version=0
 
 # App icons (required for the app to appear on devices after publication).
 # Generated from art/icon.png by `make images`.

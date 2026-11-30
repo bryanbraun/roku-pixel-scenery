@@ -1,9 +1,9 @@
 ---
 name: port-ascii-scene
-description: Port an ascii.rest piece (e.g. alpine-dawn, aurora-fjord) to the roku-dusk Roku screensaver - analyze its time inputs, write scenes/<id>.json, render it offline, check the loop seam and preview, and record lessons. Use when asked to add, port, convert or tune an ascii.rest scene for the Roku.
+description: Port an ascii.rest piece (e.g. alpine-dawn, aurora-fjord) to the Pixel Scenery Roku screensaver - analyze its time inputs, write scenes/<id>.json, render it offline, check the loop seam and preview, and record lessons. Use when asked to add, port, convert or tune an ascii.rest scene for the Roku.
 ---
 
-# Port an ascii.rest scene to roku-dusk
+# Port an ascii.rest scene to Pixel Scenery
 
 The Roku can't run ascii.rest pieces live. We run the piece **offline in Node**,
 record which cells change each frame, and the Roku **replays** those changes by
@@ -20,23 +20,24 @@ for example `aurora-fjord`).
 
 ## 0. Size budget
 
-Roku packages must be **4 MB or less**, and the aim is 15 scenes. Each scene's
-`frames.bin` (zipped) has:
+Roku packages must be **4 MB or less**. Each scene's `frames.bin` (zipped) has:
 
 - **A limit of 500 KB**, enforced by `make test`. A new scene isn't done until it's under.
-- **A goal of 250 KB**, not enforced. 15 scenes only fit if they average about 250 KB,
-  so most scenes should reach it. A busy scene (aurora-fjord, deep-reef) may stay
-  between 250 and 500 KB when getting lower would visibly hurt it.
+- **A goal of 250 KB**, not enforced. Scenes need to average about 250 KB to fit, so
+  most should reach it. A busy scene (aurora-fjord, snow-train) may stay between 250
+  and 500 KB when getting lower would visibly hurt it.
 
-`make build` prints each scene's size and the package total. `make test` also fails if the
-package is over 4 MB, which can happen before 15 scenes if too many sit near the limit.
-Check the total before porting: if the new scene won't fit, tell the user.
+`make build` prints each scene's size and the package total, and `make test` fails if the
+package is over 4 MB. The 15 scenes in `README.md` nearly fill it, so check the total
+before porting: if the new scene won't fit, tell the user, with the sizes of the
+scenes that could make room.
 
 **Compress on your own, then let the user judge.** Work through "Compression options"
 in order, re-rendering after each, until the scene reaches 250 KB or the next option
 would visibly change it. You don't need to ask before each step:
 
-- Threshold 12 is the starting point, and catch-up is always on.
+- Threshold 12 is the starting point. For a busy scene, threshold 16-32 with
+  `dotThreshold` 100 (see "Change threshold").
 - A patch that makes a layer repeat exactly is fine, as long as rates change by under
   about 10% and the previews look the same.
 
@@ -44,7 +45,7 @@ Stop and ask before anything the viewer would notice:
 
 - A whole loop shorter than about 60 s.
 - Stilling or removing something that moves.
-- A threshold above 16.
+- A threshold above 16 without `dotThreshold`, or above 32 with it.
 - A lower fps.
 
 When you report, give the size after each step. Every change still needs the user to
@@ -53,8 +54,7 @@ asking.
 
 ## 1. Check the piece is supported
 
-The planned 15 scenes are listed in `README.md`. Port only those unless the user asks
-for another.
+The scenes are listed in `README.md`. Port another only when the user asks.
 
 `make pieces` lists the pieces that pass the checks below. It marks the ones already
 ported and the ones the user decided to skip (`SKIPPED` in `tools/list-pieces.mjs`).
@@ -129,6 +129,8 @@ dissolve of two positions of a solid object shows ghosting, which needs a patch
   1 = keep the right/bottom). Move it if the important part is near an edge.
 - `threshold`: the change threshold, the biggest size lever. Start at **12**. See
   "Change threshold" below for how it works.
+- `dotThreshold` (optional): redraw a lit dot whose own color is off by more than this.
+  100 removes the streaks that higher thresholds leave (see "Change threshold").
 - `shortLoopSeconds` (optional): shorter loops, for cells that repeat sooner than
   `loopSeconds`, for example `[40]` (see "Compression options").
 - `settleSeconds` (optional): how long the threshold takes to fall to 0 before the wrap.
@@ -188,7 +190,7 @@ A new scene has no snapshot yet, so `make test-update` records one. After that, 
 must pass. That run checks:
 
 - The decode and the exact wrap.
-- A seam no bigger than the p95 frame.
+- A seam no bigger than a busy frame near the end (p95, plus 10%).
 - Whole-pixel layouts that fill the screen.
 - The atlas sizes.
 - The 500 KB limit per scene and the 4 MB package limit.
@@ -213,26 +215,25 @@ of the patch listing every change. Keep patches minimal. Common fixes:
 
 - `make build` renders and packages every `scenes/*.json`. There's nothing to wire up:
   `app/source/main.brs` plays a random scene from the package each time the screensaver
-  starts (the user's choice, Nov 2026).
+  starts.
 - `make deploy SCENE=<id>` (needs `.env`) packages only that scene, so the user sees it
   every time. Have `make console` open in another terminal: it prints
-  `roku-dusk: playing <id>`. Start it from Settings > Theme > Screensavers > roku-dusk > Preview.
+  `pixel-scenery: playing <id>`. Start it from Settings > Theme > Screensavers > Pixel Scenery > Preview.
 - To try another threshold on the TV, run `make try SCENE=<id> THRESHOLD=<n>` (or
-  `DOT_THRESHOLD=<n>`, or both). It
-  renders with that value without saving it, and sideloads. Ask the user to watch the
-  busiest moving parts (water, mist, twinkle) and anything bright moving over a dark
-  sky. Save the chosen value in the config, then run `make scene SCENE=<id>` and
-  `make test-update`. `make test` re-renders it with the config value. `THRESHOLD=<n>`
-  also works with `make build` and `make deploy`: a scene is re-rendered whenever the
-  threshold differs from its last render.
-- Ask the user for the console `roku-dusk stats:` lines. Check that "updates"
+  `DOT_THRESHOLD=<n>`, or both). It renders with that value without saving it, and
+  sideloads. Ask the user to watch the busiest moving parts (water, mist, twinkle) and
+  anything bright moving over a dark sky. Save the chosen value in the config, then run
+  `make scene SCENE=<id>` and `make test-update`. Both overrides also work with
+  `make build` and `make deploy`: a scene is re-rendered whenever they differ from its
+  last render, and building without them goes back to the config's values.
+- Ask the user for the console `pixel-scenery stats:` lines. Check that "updates"
   equals "frames", "frames" matches "expected", and apply + present stays well under the
   budget. Watch at least one loop (`loops` counts them) to judge the seam by eye.
 
 ## 6. Update the store screenshots
 
 1. Pick two or three candidate frames that show the scene at its best (for example the
-   the aurora at its brightest). Avoid frames inside the last `dissolveSeconds`, which
+   aurora at its brightest). Avoid frames inside the last `dissolveSeconds`, which
    could show a blend.
    - Look at the whole scene too, not just the TV's crop. If the sides hold something
      worth seeing (trees or kelp framing the scene, a moon near the edge), use the
@@ -245,8 +246,8 @@ of the patch listing every change. Keep patches minimal. Common fixes:
    to `out/preview/<id>-1080p-<frame>.png`.
    - `--fit contain` shows the whole scene, scaled down, with bars at the top and bottom.
      `--crop <px>` scales it back up so that many px go off each side (smaller bars), and
-     `--focus-y 0` puts the bars all at the bottom. Bars at the top looked bad in
-     alpine-dawn, and in deep-reef the user preferred no bars at all.
+     `--focus-y 0` puts the bars all at the bottom. The user preferred bars only at the
+     bottom (alpine-dawn) or none at all (deep-reef).
    - `--focus-x <0-1>` (or `--focus-y`) moves the crop.
 3. Copy them to `store/` with the same name.
 4. Remind the user to review them and delete any that don't need to be kept.
@@ -268,10 +269,10 @@ meteors were about 1% and the star twinkle and sand glints the rest.
 
 | Option | How | Cost | What to watch for |
 |---|---|---|---|
-| **Change threshold** | `threshold` in the config: 12 to start, 16 for a busy scene over the limit | 4 to 12 saved 12-35% per scene: alpine-dawn 225 to 150 KB, aurora-fjord 811 to 557 KB, kyoto-dusk 263 to 191 KB. 16 saves about 15% more (aurora-fjord: 465 KB) | Subtle motion can look calmer or steppier. Threshold 12 looked right on the TV in alpine-dawn and aurora-fjord. Above 16 hasn't been tried. |
+| **Change threshold** | `threshold` in the config: 12 to start; for a busy scene over the limit, 16-32 with `dotThreshold` 100 | 4 to 12 saved 12-35% per scene: alpine-dawn 225 to 150 KB, kyoto-dusk 263 to 191 KB. With `dotThreshold` 100, raising the threshold by 8-16 saved another 5-15% in most scenes (aurora-fjord: 546 KB at 16, 486 KB at 32) | Subtle motion can look calmer or steppier, and without `dotThreshold`, small dots leave faint streaks. On the TV, 24 (cloud-sea, storm-plains) and 32 (aurora-fjord) with `dotThreshold` 100 looked the same as 16. |
 | **Short loops** | `shortLoopSeconds` in the config, plus a patch (step 4b) that makes a busy layer repeat on that period | alpine-dawn's lake on a 40 s loop: 577 KB down to 225 KB at threshold 4 | A short loop must look natural when it repeats, so it suits texture (water, rain, twinkle), not distinct events. The patch changes the art slightly: show it on the TV. |
 | **Shorter loop** | Lower `loopSeconds` (keep it a multiple of any periodic term, and re-check patches tied to it) | Size scales with the loop: 120 s instead of 200 s saves 40% | The repeat comes round more often, and the dissolve happens more often. Fine for scenes without a memorable event. A patch that makes the whole scene repeat exactly (no dissolve) makes short loops look seamless: kyoto-dusk went from 120 s to 60 s that way. |
-| **Faster motion** | Speed up the thing that sets the loop (earthrise's spin; that scene has since been removed) | Little: earthrise was 213 KB at 150 s and 179 KB at 84 s, because each turn costs about the same | Only worth it for scenes with nothing else to cut. |
+| **Faster motion** | Speed up the thing that sets the loop (a turning planet, say) | Little: a spinning globe was 213 KB at 150 s and 179 KB at 84 s, because each turn costs about the same | Only worth it for scenes with nothing else to cut. |
 | **Lower fps** | `fps` | 7.5 fps saves only about 20% after the change threshold | Visibly jerkier motion. A last resort. |
 
 ### Change threshold
@@ -288,22 +289,19 @@ Four things stop cells from staying wrong:
 - **Vanishing dots (always on):** a dot that should disappear is always cleared. The
   look blends a dot with the ground by its area, and `·` covers only 5% of its cell,
   so even a bright `·` measures within 16 of blank. On the TV a lit dot on a dark
-  ground is plainly visible, so before this rule, trailing edges left streaks of dots
-  (cloud-sea's bright cloud edges, aurora-fjord) until catch-up cleared them. The
-  streaks grew with the threshold: cloud-sea had 84 such dots a frame at 8, 200 at
-  12 and 419 at 16. Clearing them costs 1-3%. Dots that appear late aren't
-  noticeable, and always drawing them cost 5-30%, so that isn't done.
+  ground is plainly visible, so without this rule, trailing edges left streaks of dots
+  (cloud-sea's cloud edges, aurora-fjord) that grew with the threshold. Clearing them
+  costs 1-3%. Dots that appear late aren't noticeable, and always drawing them cost
+  5-30%, so that isn't done.
 - **Dot threshold (`dotThreshold`, off by default):** a lit dot is redrawn when its
   own color (not blended with the ground) is off by more than this RGB distance. For
   the same reason, a `·` far from its true color (bright yellow that should be faint
-  grey) can still measure under 4. Inside moving color catch-up never fires, so it
-  stays wrong until the loop settles. On the TV this showed as faint streaks of
-  stale dots in cloud-sea and aurora-fjord that all cleared just before the wrap, at
-  every threshold down to 4. Against lossless renders, about 1,500 visible dots a
-  frame were off by more than 80 at thresholds 8-16. Cost: cloud-sea 300 KB, 343 at
-  100, 360 at 80 (466 at threshold 4); aurora-fjord 472, 546 at 100, 629 at 80 (818 at
-  threshold 4). Try it with `make try SCENE=<id> DOT_THRESHOLD=<n>`.
-
+  grey) can measure under 4, and inside moving color catch-up never fires. On the TV
+  this showed as faint streaks of stale dots (cloud-sea, aurora-fjord) at every
+  threshold down to 4, which all cleared just before the wrap. 100 removed them on the
+  TV, for 10-15% more data at the same threshold, and it lets the threshold go higher
+  (see the table above). 80 cost about twice as much again. Try it with
+  `make try SCENE=<id> DOT_THRESHOLD=<n>`.
 - **Catch-up (always on):** once a cell's true color has stayed the same for 3 s,
   it's redrawn even if it's within the threshold. Without this, a cell could stay up
   to `threshold` away from a still background forever. Behind moving clouds on a
@@ -371,7 +369,6 @@ that apply beyond one scene.
   curtain looked like a trail, even at threshold 0. The fix was to tighten the glow in
   the patch. When something trails on the TV, render with `THRESHOLD=0` first, to
   rule out the threshold.
-
 - **Measuring with `node tools/render-scene.mjs` directly leaves its render in
   `app/scenes/`, and `make build` doesn't know.** Make re-renders only when a file or
   a `THRESHOLD`/`DOT_THRESHOLD` given to make changes, so an experiment's render
@@ -393,8 +390,8 @@ that apply beyond one scene.
   - Take `t` mod LOOP once at the top of the frame, rounded to a microsecond.
     Floating-point `t mod S` otherwise keeps stray cells from matching.
   - A rate change under about 8% wasn't visible in previews. Where a whole extra
-    cycle would be too fast, tie the layer to something else instead: earthrise's
-    clouds turn with the ground.
+    cycle would be too fast, tie the layer to something else instead (a planet's
+    clouds can turn with its ground).
 - **Things that keep a layer out of a short loop:**
   - A reflection of something on a longer loop. alpine-dawn's lake now reflects a
     still picture of the sky.
@@ -413,9 +410,9 @@ that apply beyond one scene.
 - **A `// comment` added in the middle of an expression** comments out the rest of
   the line. Put patch comments at the end of a statement, or in the header.
 
-**Making whole scenes repeat (ten scenes, Nov 2026)**
+**Making whole scenes repeat**
 
-- **Start from the loop helpers.** Every patch from this round begins with the same
+- **Start from the loop helpers.** Most patches begin with the same
   three: `wrap` (t mod P, rounded), `Qp` (a rate rounded to whole cycles per P) and
   `xfade` (a drifting value crossfaded over P, keeping its contrast). Copy them from
   any patch, such as `scenes/patches/night-coast.js`, and wrap `t` once at the top of

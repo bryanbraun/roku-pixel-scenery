@@ -1,4 +1,4 @@
-// roku-dusk patch of ascii.rest v0.4.0 dist/pieces/ocean-sunset.js (MIT, bas3line).
+// pixel-scenery patch of ascii.rest v0.4.0 dist/pieces/ocean-sunset.js (MIT, bas3line).
 // Used by scenes/ocean-sunset.json ("module"). The whole scene repeats exactly every
 // LOOP = 72 s (must equal loopSeconds), and the sea every SEA = 24 s (must be in
 // shortLoopSeconds):
@@ -12,7 +12,7 @@
 //      the wavering reflections are crossfaded or rounded over SEA.
 //   4. The star twinkle is rounded to whole cycles per LOOP.
 // Everything else is unchanged.
-// --- roku-dusk loop helpers (patched in) ---
+// --- pixel-scenery loop helpers (patched in) ---
 // wrap: t mod P, rounded to a microsecond so t and t + P give exactly the same value.
 const wrap = (t, P) => Math.round((((t % P) + P) % P) * 1e6) / 1e6;
 // Qp: a rate (radians a second) rounded to a whole number of cycles per P seconds.

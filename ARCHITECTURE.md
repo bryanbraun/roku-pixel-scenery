@@ -2,8 +2,8 @@
 
 Pixel Scenery is a Roku screensaver that plays a collection of animated dot-art scenes
 from [ascii.rest](https://ascii.rest/#scenes) (MIT). The goal is a screensaver in the
-Roku Streaming Store that works on any Roku device. This doc covers why it's built the way it is and
-the constraints that shape future work. For the workflow, see [README.md](README.md). For
+Roku Streaming Store that works on any Roku device. This doc covers why it's built the
+way it is and the constraints that shape future work. For the workflow, see [README.md](README.md). For
 adding a scene, see [the porting skill](.claude/skills/port-ascii-scene/SKILL.md).
 
 ## Render offline, replay on the Roku
@@ -74,17 +74,16 @@ Approaches ruled out:
   blended with the ground by the dot's area, and the difference is an RGB distance.
   Small changes accumulate until they cross the threshold, so nothing drifts far. Near
   the end of the loop, the threshold falls to 0 so the wrap restores frame 0 exactly.
-  Most changes in a frame are small color shifts. The catch is that a cell can stay
-  up to `threshold` away from its true color for good, which shows as streaks behind
-  moving bright things on a dark, still background. **Catch-up** (always on) bounds
-  that: a cell whose true color has stayed the same for 3 s is corrected anyway, so a
-  streak fades within 3 s. Moving areas keep changing, so they barely pay for it.
-  **Vanishing dots** (always on) are always cleared: by area, even a bright small dot
-  measures close to blank, but on the TV it's plainly visible, and these were the
-  streaks behind cloud-sea's moving cloud edges at threshold 16.
-  A **dot threshold** (per scene, off by default) also redraws a lit dot whose own
-  color is far off, which the area-blended look can miss in the same way (faint
-  streaks of stale dots that cleared at the seam).
+  Most changes in a frame are small color shifts. Skipping them leaves cells slightly
+  out of date, which shows as streaks behind moving bright things. Three rules limit
+  that:
+  - **Catch-up** (always on): a cell whose true color has stayed the same for 3 s is
+    corrected anyway. Moving areas keep changing, so they barely pay for it.
+  - **Vanishing dots** (always on) are always cleared. Blended by area, even a bright
+    small dot measures close to blank, but on the TV it's plainly visible.
+  - A **dot threshold** (per scene, off by default) redraws a lit dot whose own color
+    is far off, which the area-blended look misses in the same way. With it, a scene
+    can use a much higher threshold without streaks (aurora-fjord: 32).
 - **Short loops:** `frames.bin` holds one or more **tracks**, each owning a set of cells
   and looping on its own. After rendering the whole clip, the renderer puts each cell
   in the shortest loop it repeats on exactly (`shortLoopSeconds`). The rest stay in the
@@ -106,8 +105,7 @@ These are alpine-dawn's numbers: 15 fps, 3,000 frames, a 200 s loop.
 - **Data:**
   - Lossless: about 264 changed cells per frame on average (p95 355, max 438), and
     1.17 MB zipped.
-  - As shipped, at threshold 4 with the lake on a 40 s loop: about 122 changed cells
-    per frame, and about 0.23 MB zipped.
+  - As shipped, at threshold 12 with the lake on a 40 s loop: about 0.15 MB zipped.
 - **On a Philips Roku TV (720p UI):**
   - Applying a frame takes about 1–3 ms, and presenting it under 1 ms.
   - The budget at 15 fps is 66 ms, so the player is roughly 95% idle.
@@ -118,13 +116,14 @@ These are alpine-dawn's numbers: 15 fps, 3,000 frames, a 200 s loop.
 - **Package size (the main constraint):**
   - Roku certification 3.7 requires the package to be **4 MB or less**, and `make test`
     enforces it. It also fails any scene whose `frames.bin` is over 500 KB zipped.
-  - Only `app/` is packaged. After the icons and code, that leaves about 3.8 MB, so 15
-    scenes means about 250 KB per scene on average. `make build` prints each scene's
-    size. 250 KB is the goal for every scene; busy scenes may go up to the 500 KB limit.
-  - The per-scene levers are the change threshold, short loops, the
-    loop length and fps. The porting skill's "Compression options" section compares them.
+  - Only `app/` is packaged. After the icons and code, that leaves about 3.8 MB for
+    scenes, about 250 KB each on average. The 15 scenes fill it, so a new scene needs
+    room made for it. `make build` prints each scene's size. 250 KB is the goal for
+    every scene; busy scenes may go up to the 500 KB limit.
+  - The per-scene levers are the change threshold, short loops, the loop length and
+    fps. The porting skill's "Compression options" section compares them.
     Choosing between them is a judgement made on the TV.
-  - Downloading scene data at runtime is the fallback if 15 scenes don't fit. It needs
+  - Downloading scene data at runtime would allow more scenes than fit. It needs
     hosting and network access, and it adds latency.
 - **Choosing a scene:** `main.brs` plays a random scene from `pkg:/scenes/` each time
   the screensaver starts, so a scene is added just by packaging it. `make deploy
@@ -133,7 +132,7 @@ These are alpine-dawn's numbers: 15 fps, 3,000 frames, a 200 s loop.
 - **Pieces the pipeline can't port yet:**
   - Pieces that draw letters or lines need a font-rendered atlas.
   - `cell: 2` pieces need a different layout.
-  - `make pieces` lists the 15 pieces that work today.
+  - `make pieces` lists the pieces that work today.
 - **Low-end devices:** memory and draw speed haven't been tested beyond one Roku TV.
 
 If draw speed ever becomes a problem, there are levers:

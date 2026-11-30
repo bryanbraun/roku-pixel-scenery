@@ -1,6 +1,6 @@
 // ascii.rest piece "cloud-sea" (MIT, bas3line), from https://ascii.rest/pieces/cloud-sea.js on 2026-11-29.
 // It isn't in the npm package (ascii.rest 0.4.0), so the repo keeps a copy.
-// roku-dusk patch: the whole scene repeats exactly every LOOP seconds (must equal
+// pixel-scenery patch: the whole scene repeats exactly every LOOP seconds (must equal
 // loopSeconds):
 //   1. The cloud sea still drifts at 0.12 units a second, but the noise its billows
 //      are heaped from is crossfaded between two drift positions LOOP seconds apart
@@ -10,7 +10,7 @@
 //      off screen). The birds' bob and wingbeat and the star twinkle are rounded to
 //      whole cycles per LOOP (Qp). The sun's 4 s pulse already fits.
 // Everything else is unchanged.
-// --- roku-dusk loop helpers (patched in) ---
+// --- pixel-scenery loop helpers (patched in) ---
 // wrap: t mod P, rounded to a microsecond so t and t + P give exactly the same value.
 const wrap = (t, P) => Math.round((((t % P) + P) % P) * 1e6) / 1e6;
 // Qp: a rate (radians a second) rounded to a whole number of cycles per P seconds.

@@ -13,7 +13,7 @@
     "Time inputs: rain in three layers (40/72/125 rows/s) wrapping per drop; splash rings with per-drop periods; road reflection wobble and rolling bands (noise); a walker and a traffic light on a 24 s cycle; three signs flickering on 9, 13 and 7 s cycles; chase lights, a beacon (1.6 s), lantern sway, low cloud drift.",
     "Rain was about 80% of the data (frozen-term renders: 1257 KB per 30 s, 260 KB with the rain frozen). Unpatched at 120 s: 4.8 MB.",
     "The patch makes the scene repeat exactly every 24 s, the piece's own walker and traffic-light cycle, with the rain and road on a 4 s loop and the splash rings on 8 s (see the patch header). The 24 s whole loop is shorter than the usual 60 s, but the original already repeats its walker every 24 s.",
-    "Sizes: 320 KB at threshold 12, 304 KB at 16 (kept, to fit 15 scenes). Rings on a 4 s loop would save about 45 KB more, but the same splashes would come back every 4 s."
+    "Sizes: 320 KB at threshold 12, 304 KB at 16 (kept). Rings on a 4 s loop would save about 45 KB more, but the same splashes would come back every 4 s."
   ],
   "module": "scenes/patches/tokyo-rain.js",
   "shortLoopSeconds": [

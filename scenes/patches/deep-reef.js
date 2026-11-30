@@ -1,4 +1,4 @@
-// roku-dusk patch of ascii.rest v0.4.0 dist/pieces/deep-reef.js (MIT, bas3line).
+// pixel-scenery patch of ascii.rest v0.4.0 dist/pieces/deep-reef.js (MIT, bas3line).
 // Used by scenes/deep-reef.json ("module"). Two loops:
 // - The school of fish comes back to exactly where it started every LOOP = 120 s (must
 //   equal loopSeconds), so the loop dissolve never blends two positions of it:

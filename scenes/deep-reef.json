@@ -15,7 +15,7 @@
     "Frozen-term renders at 120 s (714 KB): fish and kelp were about a quarter each, the rippling surface light a fifth, and shafts, reef caustics, bubbles and specks 20-45 KB each.",
     "Two loops, and the whole scene repeats exactly (blends 0). The school is on the 120 s loop, its rates rounded to whole cycles (at most 8% off). Everything else repeats every 30 s (REGION in the patch, in shortLoopSeconds): kelp, sun and speck rates rounded (kelp sway 14% faster), shafts and caustics crossfaded over the loop, bubbles rounded to whole rises, and each speck drifts for one loop, fading in and out, then starts again. LOOP must equal loopSeconds.",
     "714 KB -> 361 KB (the fish loop is 231 KB of it). With REGION 60: 462 KB, rates closer to the original.",
-    "Threshold 4 -> 12 (Nov 2026) to fit 15 scenes in 4 MB, as the user allowed for the original scenes at threshold 4. Catch-up keeps streaks from lasting. Check on the TV."
+    "Threshold 4 -> 12 (Nov 2026) to fit 15 scenes in 4 MB, as the user allowed for the original scenes at threshold 4."
   ],
   "shortLoopSeconds": [
     30

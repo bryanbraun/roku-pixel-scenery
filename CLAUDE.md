@@ -1,4 +1,4 @@
-# Pixel Scenery (repo: roku-dusk)
+# Pixel Scenery
 
 A Roku screensaver that replays ascii.rest scenes. Read `README.md` for the workflow and
 `ARCHITECTURE.md` for why it's built this way and its constraints.
@@ -15,7 +15,8 @@ A Roku screensaver that replays ascii.rest scenes. Read `README.md` for the work
   - No video and no user input.
   - The package must be 4 MB or less.
   - The debug console is on port 8087.
-- The user-facing name is "Pixel Scenery". Internal names (the repo, the zip, the
-  `roku-dusk stats:` log prefix) stay `roku-dusk` for now.
+- The user-facing name is "Pixel Scenery". Internal names (the zip, the log prefix, the
+  npm package) are `pixel-scenery`. The GitHub repo is `bryanbraun/roku-pixel-scenery`
+  (the privacy policy and terms link to it).
 - Nothing here can be tested on a device by the agent. Ask the user to `make deploy` and
-  paste the `roku-dusk stats:` lines from `make console`.
+  paste the `pixel-scenery stats:` lines from `make console`.

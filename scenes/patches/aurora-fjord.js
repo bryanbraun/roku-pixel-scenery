@@ -1,4 +1,4 @@
-// roku-dusk patch of ascii.rest v0.4.0 dist/pieces/aurora-fjord.js (MIT, bas3line).
+// pixel-scenery patch of ascii.rest v0.4.0 dist/pieces/aurora-fjord.js (MIT, bas3line).
 // Used by scenes/aurora-fjord.json ("module"). The aurora is the whole picture, and
 // dissolving two different auroras into each other looked speckled, so the patch
 // makes the scene repeat exactly every LOOP = 60 s (must equal loopSeconds):

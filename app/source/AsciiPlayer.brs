@@ -43,12 +43,12 @@ sub PlayScene(id as String)
 
     meta = ParseJson(ReadAsciiFile(dir + "meta.json"))
     if meta = invalid then
-        print "roku-dusk: could not read "; dir; "meta.json"
+        print "pixel-scenery: could not read "; dir; "meta.json"
         return
     end if
     frames = CreateObject("roByteArray")
     if not frames.ReadFile(dir + "frames.bin") then
-        print "roku-dusk: could not read "; dir; "frames.bin"
+        print "pixel-scenery: could not read "; dir; "frames.bin"
         return
     end if
 
@@ -67,7 +67,7 @@ sub PlayScene(id as String)
     if layout = invalid then
         layout = meta.layouts[meta.layouts.Count() - 1]
         scale = sh / layout.height
-        print "roku-dusk: no layout for "; sw; "x"; sh; ", scaling the "; layout.height; "p layout by "; scale
+        print "pixel-scenery: no layout for "; sw; "x"; sh; ", scaling the "; layout.height; "p layout by "; scale
     end if
 
     cols = meta.cols
@@ -77,7 +77,7 @@ sub PlayScene(id as String)
 
     atlas = CreateObject("roBitmap", dir + layout.atlas)
     if atlas = invalid then
-        print "roku-dusk: could not load "; layout.atlas
+        print "pixel-scenery: could not load "; layout.atlas
         return
     end if
 
@@ -150,7 +150,7 @@ sub PlayScene(id as String)
     end for
 
     trackCount = tracks.Count()
-    print "roku-dusk: "; id; " screen "; sw; "x"; sh; ", pitch "; layout.pitch; " px, "; regions.Count(); " regions, "; total; " frames";
+    print "pixel-scenery: "; id; " screen "; sw; "x"; sh; ", pitch "; layout.pitch; " px, "; regions.Count(); " regions, "; total; " frames";
     print ", "; trackCount; " tracks, threshold "; meta.threshold; ", "; frames.Count(); " bytes, loaded in "; loadClock.TotalMilliseconds(); " ms"
 
     stats = newStats()
@@ -289,7 +289,7 @@ end function
 sub printStats(s as Object, elapsedMs as Integer, frameMs as Float, loops as Integer)
     if s.updates = 0 or s.frames = 0 then return
     expected = Int(elapsedMs / frameMs)
-    print "roku-dusk stats: "; s.updates; " updates for "; s.frames; " frames ("; expected; " expected)";
+    print "pixel-scenery stats: "; s.updates; " updates for "; s.frames; " frames ("; expected; " expected)";
     print ", avg changes "; Int(s.changed / s.frames);
     print ", avg apply "; Int(s.applyMs / s.updates); " ms, avg present "; Int(s.presentMs / s.updates); " ms";
     print ", max "; s.maxMs; " ms (budget "; Int(frameMs); " ms), loops "; loops

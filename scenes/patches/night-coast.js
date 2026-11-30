@@ -1,4 +1,4 @@
-// roku-dusk patch of ascii.rest v0.4.0 dist/pieces/night-coast.js (MIT, bas3line).
+// pixel-scenery patch of ascii.rest v0.4.0 dist/pieces/night-coast.js (MIT, bas3line).
 // Used by scenes/night-coast.json ("module"). The whole scene repeats exactly every
 // LOOP = 48 s (must equal loopSeconds), and the sea every SEA = 16 s (must be in
 // shortLoopSeconds). The lighthouse beam already turns every 8 s.
@@ -9,7 +9,7 @@
 //   3. The star twinkle, the blinking light and the lit windows are rounded to whole
 //      cycles per SEA (Qp).
 // Everything else is unchanged.
-// --- roku-dusk loop helpers (patched in) ---
+// --- pixel-scenery loop helpers (patched in) ---
 // wrap: t mod P, rounded to a microsecond so t and t + P give exactly the same value.
 const wrap = (t, P) => Math.round((((t % P) + P) % P) * 1e6) / 1e6;
 // Qp: a rate (radians a second) rounded to a whole number of cycles per P seconds.

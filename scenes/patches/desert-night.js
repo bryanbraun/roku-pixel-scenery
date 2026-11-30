@@ -1,4 +1,4 @@
-// roku-dusk patch of ascii.rest v0.4.0 dist/pieces/desert-night.js (MIT, bas3line).
+// pixel-scenery patch of ascii.rest v0.4.0 dist/pieces/desert-night.js (MIT, bas3line).
 // Used by scenes/desert-night.json ("module"). Star twinkle and sand glints are about
 // 95% of the scene's changes, so they repeat every SHORT seconds and go in a short
 // loop (shortLoopSeconds in the config must include SHORT). Meteors and the airglow

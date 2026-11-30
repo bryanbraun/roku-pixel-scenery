@@ -1,4 +1,4 @@
-// roku-dusk patch of ascii.rest v0.4.0 dist/pieces/kyoto-dusk.js (MIT, bas3line).
+// pixel-scenery patch of ascii.rest v0.4.0 dist/pieces/kyoto-dusk.js (MIT, bas3line).
 // Used by scenes/kyoto-dusk.json ("module"). The whole scene repeats exactly every
 // LOOP seconds (must equal loopSeconds in the config), so the loop never dissolves and
 // can be short:
