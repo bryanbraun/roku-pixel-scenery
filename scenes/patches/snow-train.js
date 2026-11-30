@@ -14,6 +14,9 @@
 //   3. The star twinkle, the ice's glitter and the village windows repeat every SNOW
 //      (rates rounded, Qp), and the thin cloud is crossfaded over SNOW. The train's
 //      window glow and the smoke are rounded or crossfaded over LOOP.
+//   4. The headlight beam no longer pops on when the train reaches the tunnel mouth:
+//      over the pause after the last coach leaves, the next train approaches through
+//      the tunnel and its beam brightens along the track, full by the time it emerges.
 // Everything else is unchanged.
 // --- roku-dusk loop helpers (patched in) ---
 // wrap: t mod P, rounded to a microsecond so t and t + P give exactly the same value.
@@ -605,12 +608,19 @@ export default function snowTrain() {
                 // the headlight: a hot point, a soft glow, and a cone of light ahead
                 let beam = 0;
                 if (F < MOUTH + 30 && r > 28 && r < 66 && m !== FRONT && !(m === STONE && x >= 174)) {
-                    const lx = Math.min(F, 176);
+                    // patched: once the last coach has left the bridge, the next train is on
+                    // its way through the tunnel (its nose at F + PERIOD), and its beam
+                    // brightens over the pause, reaching full as it reaches the mouth
+                    const next = F + LEN < 0;
+                    const BF = next ? F + PERIOD : F;
+                    const lx = Math.min(BF, 176);
                     const a = lx - (x + 0.5);
                     if (a > 0) {
                         const sp = 0.8 + a * 0.2;
                         const py = y - LAMP_Y - 0.5 - a * 0.03;
                         beam = Math.exp(-a / 60) * (Math.exp(-((py / sp) ** 2)) + 0.18 * Math.exp(-((py / (sp * 2.6)) ** 2))) * (1 - Math.exp(-a / 2));
+                        if (next)
+                            beam *= smooth(MOUTH + 40, MOUTH, BF);
                     }
                     const dx = x + 0.5 - F, dy = y - LAMP_Y - 0.5;
                     const d = Math.sqrt(dx * dx + dy * dy);

@@ -1,28 +1,31 @@
 # Roku Pixel Scenery
 
-A Roku screensaver of intricate, living dot-art landscapes. Every scene is a full-screen
-animation rather than a slideshow: mist drifts, water ripples, stars twinkle and light
-shifts across the sky, in a loop with no visible seam. The scenes come from
-[ascii.rest](https://ascii.rest/#scenes) (MIT). The repo is named `roku-dusk` for
-historical reasons.
+A Roku screensaver with animated night-time scenery rendered in a pixelated art style. The artwork is sourced from
+[ascii.rest](https://ascii.rest/#scenes) (MIT) and adapted to display in the Roku environment.
 
-**Status:** all 15 planned scenes are ported, and the package is just under the 4 MB
-limit. Each time the screensaver starts, it plays one scene at random. The first five
-have been tested on a Roku TV; the other ten still need checking there. Next is
-publishing to the Streaming Store (listing draft: [store/listing.md](store/listing.md)).
+Includes the following scenes (15 total):
 
-The 15 scenes (ascii.rest ids):
+- alpine-dawn
+- aurora-fjord
+- cloud-sea
+- deep-reef
+- desert-night
+- kyoto-dusk
+- lantern-lake
+- marine-drive
+- misty-forest
+- night-coast
+- ocean-sunset
+- snow-train
+- storm-plains
+- tokyo-rain
+- varanasi-ghats
 
-| Status | Scenes |
-| --- | --- |
-| Tested on the TV | alpine-dawn, aurora-fjord, deep-reef, desert-night, kyoto-dusk |
-| Ported, not yet checked on the TV (npm) | lantern-lake, marine-drive, misty-forest, night-coast, ocean-sunset, storm-plains, tokyo-rain, varanasi-ghats |
-| Ported, not yet checked on the TV (website only, saved in `scenes/patches/`) | cloud-sea, snow-train |
+A scene is randomly selected each time the screensaver begins.
 
-`make pieces` shows the same list. It also marks the portable pieces we skipped:
-earthrise, which was ported and then removed because it didn't match the natural
-scenery of the others, and taj-dawn, where a large building in the foreground takes the
-focus off the scenery.
+*Note: I used AI to help migrate and compress the the original screensavers.*
+
+## Key Documents
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) explains why it's built this way: scenes are
   rendered offline and replayed with `roScreen`. It also covers the data format and the
@@ -68,13 +71,13 @@ cp .env.example .env
 
 Then edit `.env` and set `ROKU_IP` and `ROKU_PASSWORD` (see developer mode below).
 
-| Command                             | What it does                                                                                                                                  |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Command                             | What it does                                                                                                                                               |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `make build`                        | Renders any scene whose config, patch, tools or `THRESHOLD` changed, then zips `app/` into `out/roku-dusk.zip`. It prints the size against the 4 MB limit. |
-| `make test`                         | Builds, then checks every scene and the package (see Tests).                                                                                  |
-| `make preview SCENE=<id>`           | Checks that the loop wraps exactly, and writes 720p PNGs to `out/preview/`.                                                                   |
-| `make pieces`                       | Lists the ascii.rest pieces the pipeline can port, and which are done.                                                                        |
-| `make try SCENE=<id> THRESHOLD=<n>` | Renders a scene with a different change threshold, without saving it, and sideloads it, to judge on the TV.                                   |
+| `make test`                         | Builds, then checks every scene and the package (see Tests).                                                                                               |
+| `make preview SCENE=<id>`           | Checks that the loop wraps exactly, and writes 720p PNGs to `out/preview/`.                                                                                |
+| `make pieces`                       | Lists the ascii.rest pieces the pipeline can port, and which are done.                                                                                     |
+| `make try SCENE=<id> THRESHOLD=<n>` | Renders a scene with a different change threshold (and/or `DOT_THRESHOLD=<n>`), without saving it, and sideloads it, to judge on the TV.                   |
 
 ## Tests
 

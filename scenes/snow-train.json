@@ -14,7 +14,8 @@
     "Time inputs: the train crosses every 54.4 s (381 cells at 7 cells/s); snow in three layers falling at 1.4 to 13 rows/s and drifting sideways; star twinkle, ice glitter, village and train windows (sines); smoke and a thin cloud (noise drifts).",
     "Snow was about 80% of the data. Unpatched at 120 s: 1241 KB.",
     "The patch makes the scene repeat exactly every 60 s with one train crossing (6.35 cells/s, 9% slower), and the snow every 30 s. Slow flakes (all the far ones) fall for 30 s along part of the height, fading in and out. Snow falling in front of the lit train stays on the 60 s loop, which is most of what is left.",
-    "Sizes: 482 KB at threshold 12, 467 KB at 16 (kept). Threshold barely helps falling snow. A 20 s snow loop would save about 60 KB but more flakes would fade mid-air."
+    "Sizes: 482 KB at threshold 12, 467 KB at 16 (kept). Threshold barely helps falling snow. A 20 s snow loop would save about 60 KB but more flakes would fade mid-air.",
+    "The original beam popped on in one frame (2143 cells) when the train reached the tunnel mouth, after the track had been dark through the pause. The patch brightens it over the pause instead, as the next train approaches through the tunnel (the user's request, Nov 2026): 467 -> 472 KB, max frame 1121 cells."
   ],
   "shortLoopSeconds": [
     30

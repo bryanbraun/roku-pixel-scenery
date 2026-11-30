@@ -19,9 +19,12 @@ PACKAGED_META := $(PACKAGED:%=$(APP_DIR)/scenes/%/meta.json)
 CURL_RAW := curl --silent --show-error --user $(ROKU_USER):$(ROKU_PASSWORD) --digest
 CURL     := $(CURL_RAW) --fail
 
-# THRESHOLD=<n> overrides the packaged scenes' change threshold for `build`, `deploy`
-# and `try`, without saving it (see the porting skill).
+# THRESHOLD=<n> and DOT_THRESHOLD=<n> override the packaged scenes' change threshold
+# and dot threshold for `build`, `deploy` and `try`, without saving them (see the
+# porting skill).
 THRESHOLD ?=
+DOT_THRESHOLD ?=
+OVERRIDES := $(THRESHOLD)/$(DOT_THRESHOLD)
 
 .PHONY: FORCE help scene scenes preview pieces test test-update build try images deploy remove screenshot console clean check-env check-scene
 
@@ -34,7 +37,7 @@ help:
 	@echo "make images       Regenerate the app icons from art/icon.png (needs ImageMagick)"
 	@echo "make build        Render any stale scenes and zip app/ into $(ZIP) (SCENE=<id>: only that scene)"
 	@echo "make deploy       Build and sideload to the Roku at ROKU_IP (SCENE=<id>: only that scene)"
-	@echo "make try          Render SCENE=<id> with THRESHOLD=<n> (not saved) and sideload only it"
+	@echo "make try          Render SCENE=<id> with THRESHOLD=<n> and/or DOT_THRESHOLD=<n> (not saved), sideload only it"
 	@echo "make remove       Uninstall the sideloaded dev app"
 	@echo "make screenshot   Save a screenshot of the dev app to $(OUT_DIR)/"
 	@echo "make console      Open the screensaver debug console (port 8087)"
@@ -43,24 +46,25 @@ help:
 pieces:
 	node tools/list-pieces.mjs
 
-# Icons: crop the source art to 4:3 and size it for each resolution.
+# Icons: crop the source art to 4:3 and size it for each resolution. Quality 85 looks
+# the same as 90 and saves about 60 KB of the 4 MB package.
 images:
-	magick art/icon.png -gravity center -crop 4:3 +repage -filter Lanczos -resize '540x405!' -strip -quality 90 $(APP_DIR)/images/icon_fhd.jpg
-	magick art/icon.png -gravity center -crop 4:3 +repage -filter Lanczos -resize '290x218!' -strip -quality 90 $(APP_DIR)/images/icon_hd.jpg
+	magick art/icon.png -gravity center -crop 4:3 +repage -filter Lanczos -resize '540x405!' -strip -quality 85 $(APP_DIR)/images/icon_fhd.jpg
+	magick art/icon.png -gravity center -crop 4:3 +repage -filter Lanczos -resize '290x218!' -strip -quality 85 $(APP_DIR)/images/icon_hd.jpg
 
 # Scene data is generated (git-ignored); re-render a scene when its config, its
 # patch, the tools or the package change.
 .SECONDEXPANSION:
 $(APP_DIR)/scenes/%/meta.json: scenes/%.json $$(wildcard scenes/patches/$$*.js) tools/render-scene.mjs tools/png.mjs package-lock.json
 	node tools/render-scene.mjs $*
-	@echo '$(THRESHOLD)' > $(@D)/.threshold
+	@echo '$(OVERRIDES)' > $(@D)/.threshold
 
-# Each scene folder records the THRESHOLD it was rendered with in .threshold (empty for
-# the config's value; dotfiles aren't zipped). A packaged scene rendered with a different
-# THRESHOLD than this run's is re-rendered, so a THRESHOLD always takes effect, and
-# leaving it off goes back to the config's value.
+# Each scene folder records the THRESHOLD and DOT_THRESHOLD it was rendered with in
+# .threshold (empty for the config's values; dotfiles aren't zipped). A packaged scene
+# rendered with different overrides than this run's is re-rendered, so an override
+# always takes effect, and leaving it off goes back to the config's values.
 threshold_of = $(shell cat $(APP_DIR)/scenes/$(1)/.threshold 2>/dev/null)
-THRESHOLD_STALE := $(foreach s,$(PACKAGED),$(if $(filter-out x$(THRESHOLD),x$(call threshold_of,$(s))),$(s)))
+THRESHOLD_STALE := $(foreach s,$(PACKAGED),$(if $(filter-out x$(OVERRIDES),x$(call threshold_of,$(s))),$(s)))
 $(THRESHOLD_STALE:%=$(APP_DIR)/scenes/%/meta.json): FORCE
 FORCE:
 
@@ -72,7 +76,7 @@ check-scene:
 
 scene: check-scene
 	node tools/render-scene.mjs $(SCENE)
-	@echo '$(THRESHOLD)' > $(APP_DIR)/scenes/$(SCENE)/.threshold
+	@echo '$(OVERRIDES)' > $(APP_DIR)/scenes/$(SCENE)/.threshold
 
 preview: check-scene $(PACKAGED_META)
 	node tools/preview-scene.mjs $(SCENE)
@@ -94,10 +98,10 @@ test-update:
 	@$(MAKE) --no-print-directory build SCENE=
 	node --test --test-update-snapshots tests/*.test.mjs
 
-# Deploys only SCENE, rendered with a threshold that isn't in scenes/<id>.json. The
-# next build without THRESHOLD re-renders it with the config's value.
+# Deploys only SCENE, rendered with thresholds that aren't in scenes/<id>.json. The
+# next build without them re-renders it with the config's values.
 try: check-env check-scene
-	@test -n "$(THRESHOLD)" || (echo "usage: make try SCENE=<id> THRESHOLD=<n>"; exit 1)
+	@test -n "$(THRESHOLD)$(DOT_THRESHOLD)" || (echo "usage: make try SCENE=<id> THRESHOLD=<n> and/or DOT_THRESHOLD=<n>"; exit 1)
 	@$(MAKE) --no-print-directory deploy
 
 deploy: check-env build

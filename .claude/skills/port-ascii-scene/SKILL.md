@@ -217,7 +217,8 @@ of the patch listing every change. Keep patches minimal. Common fixes:
 - `make deploy SCENE=<id>` (needs `.env`) packages only that scene, so the user sees it
   every time. Have `make console` open in another terminal: it prints
   `roku-dusk: playing <id>`. Start it from Settings > Theme > Screensavers > roku-dusk > Preview.
-- To try another threshold on the TV, run `make try SCENE=<id> THRESHOLD=<n>`. It
+- To try another threshold on the TV, run `make try SCENE=<id> THRESHOLD=<n>` (or
+  `DOT_THRESHOLD=<n>`, or both). It
   renders with that value without saving it, and sideloads. Ask the user to watch the
   busiest moving parts (water, mist, twinkle) and anything bright moving over a dark
   sky. Save the chosen value in the config, then run `make scene SCENE=<id>` and
@@ -287,7 +288,26 @@ with the ground by the dot's size, as an RGB distance on a 0-255 scale. A cell t
 changes slowly gets redrawn whenever its accumulated change crosses the threshold,
 so it moves in small steps instead of every frame. 0 is lossless.
 
-Two things stop cells from staying wrong:
+Four things stop cells from staying wrong:
+
+- **Vanishing dots (always on):** a dot that should disappear is always cleared. The
+  look blends a dot with the ground by its area, and `·` covers only 5% of its cell,
+  so even a bright `·` measures within 16 of blank. On the TV a lit dot on a dark
+  ground is plainly visible, so before this rule, trailing edges left streaks of dots
+  (cloud-sea's bright cloud edges, aurora-fjord) until catch-up cleared them. The
+  streaks grew with the threshold: cloud-sea had 84 such dots a frame at 8, 200 at
+  12 and 419 at 16. Clearing them costs 1-3%. Dots that appear late aren't
+  noticeable, and always drawing them cost 5-30%, so that isn't done.
+- **Dot threshold (`dotThreshold`, off by default):** a lit dot is redrawn when its
+  own color (not blended with the ground) is off by more than this RGB distance. For
+  the same reason, a `·` far from its true color (bright yellow that should be faint
+  grey) can still measure under 4. Inside moving color catch-up never fires, so it
+  stays wrong until the loop settles. On the TV this showed as faint streaks of
+  stale dots in cloud-sea and aurora-fjord that all cleared just before the wrap, at
+  every threshold down to 4. Against lossless renders, about 1,500 visible dots a
+  frame were off by more than 80 at thresholds 8-16. Cost: cloud-sea 300 KB, 343 at
+  100, 360 at 80 (466 at threshold 4); aurora-fjord 472, 546 at 100, 629 at 80 (818 at
+  threshold 4). Try it with `make try SCENE=<id> DOT_THRESHOLD=<n>`.
 
 - **Catch-up (always on):** once a cell's true color has stayed the same for 3 s,
   it's redrawn even if it's within the threshold. Without this, a cell could stay up
@@ -356,6 +376,13 @@ that apply beyond one scene.
   curtain looked like a trail, even at threshold 0. The fix was to tighten the glow in
   the patch. When something trails on the TV, render with `THRESHOLD=0` first, to
   rule out the threshold.
+
+- **Measuring with `node tools/render-scene.mjs` directly leaves its render in
+  `app/scenes/`, and `make build` doesn't know.** Make re-renders only when a file or
+  a `THRESHOLD`/`DOT_THRESHOLD` given to make changes, so an experiment's render
+  (an env override, a frozen term) gets packaged as if it were the config's. After
+  experiments, run `make scene SCENE=<id>` for each scene you touched, and check with
+  `make test`, which fails on a leftover override.
 
 **Loops and patches**
 

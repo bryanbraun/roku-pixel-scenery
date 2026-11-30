@@ -28,18 +28,22 @@ for (const id of ids) {
       assert.equal(mismatched, 0, `${mismatched} cells differ from frame 0 after the wrap`);
     });
 
-    test("the rendered threshold matches the config (no THRESHOLD override left over)", () => {
+    test("the rendered thresholds match the config (no THRESHOLD or DOT_THRESHOLD override left over)", () => {
       assert.equal(meta.threshold, cfg.threshold ?? 0, "rendered with a THRESHOLD override: run make scene SCENE=" + id);
+      assert.equal(meta.dotThreshold ?? 0, cfg.dotThreshold ?? 0, "rendered with a DOT_THRESHOLD override: run make scene SCENE=" + id);
     });
 
-    // Compared with the end of the loop, where the change threshold has settled to
-    // 0 (with no threshold, that's an ordinary stretch of frames).
-    test("the loop seam is no bigger than a busy frame near the end (p95)", () => {
+    // Compared with the end of the loop, where the change threshold settles to 0
+    // (with no threshold, that's an ordinary stretch of frames). With a high threshold
+    // those frames still skip a little, so an exact loop's wrap (an ordinary lossless
+    // frame) can come out slightly bigger: aurora-fjord at 32, 919 cells against a
+    // p95 of 907, and a lossless mean of 932. Real seam bugs were several times that.
+    test("the loop seam is no bigger than a busy frame near the end (p95, +10%)", () => {
       const { changes, wrap } = decodeFrames(meta, bin);
       const settle = Math.round((cfg.settleSeconds ?? cfg.dissolveSeconds ?? 2) * meta.fps);
       const tail = changes.slice(-Math.max(settle, 1)).sort((a, b) => a - b);
       const p95 = tail[Math.floor(tail.length * 0.95)];
-      assert.ok(wrap <= p95, `wrap changes ${wrap} cells; p95 of the last ${settle} frames is ${p95}`);
+      assert.ok(wrap <= p95 * 1.1, `wrap changes ${wrap} cells; p95 of the last ${settle} frames is ${p95}`);
     });
 
     for (const layout of meta.layouts) {

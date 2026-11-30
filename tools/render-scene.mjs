@@ -45,6 +45,20 @@
 // can stay up to `threshold` away from a still background for good, which shows as
 // streaks behind moving things on a dark sky. Moving areas keep changing, so they
 // still save nearly as much. Shorter catch-ups cost more data for little gain.
+// Vanishing dots (always on): a cell whose dot should disappear is always cleared.
+// The look blends a dot with the ground by its area, and the smallest dot covers
+// only 5% of its cell, so even a bright one can be within the threshold of blank.
+// On the TV a lit dot on a dark ground is plainly visible, so trailing edges left
+// streaks of dots behind them until catch-up (cloud-sea, aurora-fjord at 16). Only
+// vanishing matters: a dot that appears a little late isn't noticeable, and
+// clearing costs only 1-3% (always drawing appearing dots cost 5-30%).
+// Dot threshold (`dotThreshold` in the config, default 0 = off; DOT_THRESHOLD=<n> in
+// the environment overrides it): a lit dot is redrawn when its own color (not
+// blended with the ground) is off by more than this RGB distance. For the same
+// reason as vanishing dots, a small dot whose color is far off can measure under
+// the threshold, and inside moving color catch-up never fires, so it stays wrong
+// until the loop's settle. On the TV that showed as faint streaks of stale dots
+// (cloud-sea, aurora-fjord) that vanished at the seam.
 //
 // Seamless loop: frame i shows the piece at t = start + dissolve + i/fps. Over the
 // last `dissolveSeconds`, cells switch one by one (random per-cell order) to the
@@ -97,8 +111,11 @@ const dissolveFrames = Math.round((cfg.dissolveSeconds ?? 0) * fps);
 if (dissolveFrames >= frameCount) throw new Error("dissolveSeconds must be shorter than loopSeconds");
 const N = cols * rows;
 const P = palette.length;
-const threshold = process.env.THRESHOLD !== undefined && process.env.THRESHOLD !== "" ? Number(process.env.THRESHOLD) : (cfg.threshold ?? 0);
+const envOr = (name, value) => (process.env[name] !== undefined && process.env[name] !== "" ? Number(process.env[name]) : value);
+const threshold = envOr("THRESHOLD", cfg.threshold ?? 0);
 if (!(threshold >= 0)) throw new Error(`threshold must be a number >= 0, got ${process.env.THRESHOLD ?? cfg.threshold}`);
+const dotThreshold = envOr("DOT_THRESHOLD", cfg.dotThreshold ?? 0);
+if (!(dotThreshold >= 0)) throw new Error(`dotThreshold must be a number >= 0, got ${process.env.DOT_THRESHOLD ?? cfg.dotThreshold}`);
 const settleFrames = Math.round((cfg.settleSeconds ?? cfg.dissolveSeconds ?? 2) * fps);
 const CATCH_UP_SECONDS = 3;
 const catchUp = Math.round(CATCH_UP_SECONDS * fps);
@@ -115,7 +132,7 @@ const outDir = join(ROOT, "app", "scenes", id);
 mkdirSync(outDir, { recursive: true });
 
 // --- render ----------------------------------------------------------------
-console.log(`${id}: ${cols}x${rows}, ${P} colors, ${frameCount} frames at ${fps} fps from t=${start}s, dissolve ${dissolveFrames} frames, threshold ${threshold}`);
+console.log(`${id}: ${cols}x${rows}, ${P} colors, ${frameCount} frames at ${fps} fps from t=${start}s, dissolve ${dissolveFrames} frames, threshold ${threshold}${dotThreshold ? `, dot threshold ${dotThreshold}` : ""}`);
 let t0 = performance.now();
 const frame = piece.default();
 const setupMs = performance.now() - t0;
@@ -164,6 +181,10 @@ for (let tile = 1; tile < tileCount; tile++) {
   looks.push(ink.map((v, ch) => groundRgb[ch] + (v - groundRgb[ch]) * area));
 }
 const lookDist = (a, b) => Math.hypot(looks[a][0] - looks[b][0], looks[a][1] - looks[b][1], looks[a][2] - looks[b][2]);
+// Each tile's own dot color (the ground for blank), for the dot threshold.
+const inks = [groundRgb];
+for (let tile = 1; tile < tileCount; tile++) inks.push(hex(palette[(tile - 1) % P]));
+const inkDist = (a, b) => Math.hypot(inks[a][0] - inks[b][0], inks[a][1] - inks[b][1], inks[a][2] - inks[b][2]);
 
 // Encodes records (lists of [cell, tile, cell, tile, ...] in cell order) as the
 // three streams described at the top.
@@ -252,7 +273,11 @@ for (const tr of tracks) {
       still[k] = i > 0 && clip[i - 1][k] === cur[k] ? Math.min(65535, still[k] + 1) : 0;
       if (shown[k] === cur[k]) continue;
       const d = lookDist(shown[k], cur[k]);
-      if (d > T || still[k] >= catchUp) list.push(k, cur[k]), (shown[k] = cur[k]);
+      // A dot that should vanish is always cleared, and a lit dot whose own color is off
+      // by more than the dot threshold is redrawn (see "Vanishing dots" and "Dot
+      // threshold" above).
+      const offColor = dotThreshold > 0 && shown[k] !== 0 && inkDist(shown[k], cur[k]) > dotThreshold;
+      if (d > T || still[k] >= catchUp || cur[k] === 0 || offColor) list.push(k, cur[k]), (shown[k] = cur[k]);
       else tr.lagging++, (tr.error += d);
     }
     tr.records.push(list);
@@ -369,6 +394,7 @@ const sceneMeta = {
   ground,
   tileCount,
   threshold,
+  dotThreshold,
   tracks: tracks.map((tr) => ({
     loopSeconds: tr.loopSeconds,
     frameCount: tr.frames,

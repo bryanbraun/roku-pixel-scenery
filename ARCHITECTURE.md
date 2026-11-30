@@ -78,8 +78,13 @@ Approaches ruled out:
   up to `threshold` away from its true color for good, which shows as streaks behind
   moving bright things on a dark, still background. **Catch-up** (always on) bounds
   that: a cell whose true color has stayed the same for 3 s is corrected anyway, so a
-  streak fades within 3 s. Moving areas keep changing, so they barely pay for it. With
-  it, threshold 12 looked right on the TV in alpine-dawn and aurora-fjord.
+  streak fades within 3 s. Moving areas keep changing, so they barely pay for it.
+  **Vanishing dots** (always on) are always cleared: by area, even a bright small dot
+  measures close to blank, but on the TV it's plainly visible, and these were the
+  streaks behind cloud-sea's moving cloud edges at threshold 16.
+  A **dot threshold** (per scene, off by default) also redraws a lit dot whose own
+  color is far off, which the area-blended look can miss in the same way (faint
+  streaks of stale dots that cleared at the seam).
 - **Short loops:** `frames.bin` holds one or more **tracks**, each owning a set of cells
   and looping on its own. After rendering the whole clip, the renderer puts each cell
   in the shortest loop it repeats on exactly (`shortLoopSeconds`). The rest stay in the
