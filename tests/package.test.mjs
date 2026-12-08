@@ -27,6 +27,13 @@ test("manifest is a screensaver manifest", () => {
   for (const key of ["major_version", "minor_version", "build_version"]) {
     assert.match(manifest[key] ?? "", /^\d+$/, `${key} must be an integer`);
   }
+  assert.equal(manifest.rsg_version, "1.3", "Static Analysis requires rsg_version=1.3 (an error otherwise)");
+});
+
+test("monitors memory, as Static Analysis asks", () => {
+  for (const name of ["EnableMemoryWarningEvent", "GetMemoryLimitPercent", "GetChannelAvailableMemory", "GetChannelMemoryLimit", "EnableLowGeneralMemoryEvent"]) {
+    assert.ok(source.includes(name), `${name} isn't used (a Static Analysis warning)`);
+  }
 });
 
 test("app icons exist at the required sizes", () => {

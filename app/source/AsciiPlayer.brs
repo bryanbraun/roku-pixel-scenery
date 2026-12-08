@@ -153,6 +153,20 @@ sub PlayScene(id as String)
     print "pixel-scenery: "; id; " screen "; sw; "x"; sh; ", pitch "; layout.pitch; " px, "; regions.Count(); " regions, "; total; " frames";
     print ", "; trackCount; " tracks, threshold "; meta.threshold; ", "; frames.Count(); " bytes, loaded in "; loadClock.TotalMilliseconds(); " ms"
 
+    ' Memory monitoring, as Roku's Static Analysis asks (this follows the example in
+    ' Roku's ifAppMemoryMonitor docs). The player's memory use is fixed once a scene is
+    ' loaded, so there's nothing to free: warnings are only logged.
+    memory = CreateObject("roAppMemoryMonitor")
+    memory.SetMessagePort(port)
+    if not memory.EnableMemoryWarningEvent(true) then
+        deviceInfo = CreateObject("roDeviceInfo")
+        deviceInfo.SetMessagePort(port)
+        deviceInfo.EnableLowGeneralMemoryEvent(true)
+    end if
+    limit = memory.GetChannelMemoryLimit()
+    print "pixel-scenery: memory "; memory.GetMemoryLimitPercent(); "% of the limit used, "; memory.GetChannelAvailableMemory(); " KB available";
+    if limit <> invalid then print ", limit "; limit.maxForegroundMemory else print ""
+
     stats = newStats()
     statsClock = CreateObject("roTimespan")
     timer = CreateObject("roTimespan")
@@ -233,7 +247,13 @@ sub PlayScene(id as String)
         waitMs = Int((shown + 1) * frameMs - clock.TotalMilliseconds()) + 1
         if waitMs < 1 then waitMs = 1
         msg = Wait(waitMs, port)
-        if type(msg) = "roUniversalControlEvent" then return
+        msgType = type(msg)
+        if msgType = "roUniversalControlEvent" then return
+        if msgType = "roAppMemoryNotificationEvent" then print "pixel-scenery: memory warning, "; msg.GetInfo().memoryUsagePercent; "% of the limit used"
+        if msgType = "roDeviceInfoEvent" then
+            info = msg.GetInfo()
+            if info.generalMemoryLevel <> invalid then print "pixel-scenery: general memory level "; info.generalMemoryLevel
+        end if
     end while
 end sub
 

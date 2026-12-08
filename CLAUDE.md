@@ -11,7 +11,7 @@ A Roku screensaver that replays ascii.rest scenes. Read `README.md` for the work
   run `make test-update` and commit the snapshot.
 - Screensaver rules:
   - The entry point is `RunScreenSaver()` only (no `Main()`).
-  - The manifest uses `screensaver_title` (never `title`).
+  - The manifest uses `screensaver_title` (never `title`), and sets `rsg_version=1.3`.
   - No video and no user input.
   - The package must be 4 MB or less.
   - The debug console is on port 8087.

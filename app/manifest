@@ -4,7 +4,7 @@
 screensaver_title=Pixel Scenery
 major_version=1
 minor_version=0
-build_version=0
+build_version=1
 
 # App icons (required for the app to appear on devices after publication).
 # Generated from art/icon.png by `make images`.
@@ -14,3 +14,6 @@ mm_icon_focus_hd=pkg:/images/icon_hd.jpg
 # The player draws with roScreen, which is created at the display resolution
 # when it is listed here (otherwise 720p). It picks a matching cell size.
 ui_resolutions=hd,fhd
+
+# Static Analysis requires this even though the player doesn't use SceneGraph.
+rsg_version=1.3
