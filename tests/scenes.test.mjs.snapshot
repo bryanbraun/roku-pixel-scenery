@@ -85,13 +85,13 @@ exports[`kyoto-dusk > rendered output matches the snapshot 1`] = `
 exports[`lantern-lake > rendered output matches the snapshot 1`] = `
 {
   "frameCount": 900,
-  "bytes": 451289,
+  "bytes": 447649,
   "hashes": {
     "LICENSE-ascii.rest.txt": "d5af6735a633d3cb",
     "atlas_1080.png": "fd4b3b9fdbdb9481",
     "atlas_720.png": "b9f566f8ef7a359b",
-    "frames.bin": "ca390cb4fc740991",
-    "meta.json": "375acdc268a3de87"
+    "frames.bin": "f4a0a006fb510352",
+    "meta.json": "ac3ea9f906e43e78"
   }
 }
 `;

@@ -428,6 +428,14 @@ that apply beyond one scene.
   on screen as before.
 - **Objects too slow to cross in time** (far snowflakes, floating diyas): let each one
   travel for one loop, fading in and out over 3 s, then start again where it began.
+- **Anything chosen per trip must cycle with the loop too.** lantern-lake's close
+  lanterns rose once per loop, but each trip still picked a new start (`hash(lap)`),
+  and the first trip was special (`lap < 0` waited below the frame). A lantern in
+  flight at the piece's wrap jumped sideways or vanished. The render can't see this:
+  the clip still repeats exactly (`blends 0`), and the jump falls mid-clip, at
+  `t = LOOP`, not at the seam. Look for one frame with far more changes than the rest
+  (`max` in "changed cells/frame" at `THRESHOLD=0`), and use `lap % n` or a fixed
+  value for anything indexed by the trip.
 - **Layers that overlap must share the shortest loop.** snow-train's three snow layers
   on loops of 20, 40 and 120 s kept almost every cell on the 120 s loop. A cell only
   goes in a short loop if everything drawn in it repeats.

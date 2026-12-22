@@ -5,7 +5,9 @@
 //      is rounded to a whole number per LOOP, so some burn out a little lower or
 //      higher. Lanterns that sail off the top are sped up or slowed to fit (under
 //      about 20% for most), and the place each one starts from cycles with the loop.
-//   2. The lanterns rising past us each start once per LOOP, from the same place.
+//   2. The lanterns rising past us each start once per LOOP, from the same place. (The
+//      original moves each later flight to a random place, which made a lantern that
+//      was mid-flight at the wrap jump sideways.)
 //   3. The boat: its lanterns' bob and flicker are rounded to whole cycles per LOOP,
 //      and the flicker of the ones in flight cycles with the loop.
 //   4. The sky's breathing, all the flicker and twinkle are rounded to whole cycles
@@ -705,15 +707,11 @@ export default function lanternLake() {
             const u = t / c.life + c.off;
             const lap = Math.floor(u);
             const a = (u - lap) * c.life;
-            // before its first flight it is still waiting below the frame
-            if (lap < 0 || a * c.v > c.path)
+            // patched: every flight is the same, so there's no first flight to wait for
+            // (skipping lap < 0 made a lantern in flight at the wrap vanish)
+            if (a * c.v > c.path)
                 continue;
-            let x0 = c.x;
-            if (lap) {
-                x0 = 6 + 188 * hash(c.i * 17 + lap, 44);
-                if (x0 > 84 && x0 < 132)
-                    x0 = x0 < 108 ? x0 - 32 : x0 + 32; // clear of the boat
-            }
+            const x0 = c.x; // patched: every flight starts from the same place (see the header)
             const cx = x0 + c.wd * a + c.sw * (Math.sin(a * c.sf + c.ph) - Math.sin(c.ph));
             const cy = H + 2.5 * c.s - c.v * a;
             const I = 1.15 + 0.05 * Math.sin(t * c.f1 + c.ph) + 0.03 * Math.sin(t * c.f2 + c.i); // patched
